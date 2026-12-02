@@ -14,11 +14,11 @@ const labels = {
   "clear-background": ["撤下底板", "Remove backdrop"], undo: ["撤销", "Undo"], framework: ["复用说明", "Reuse guide"],
   "secure-export": ["加密导出", "Export encrypted"],
   "back-layer": ["移到最下层", "Send to back"],
-  "tray-title": ["桌上待整理", "On the worktable"],
+  "tray-title": ["桌上待整理 / WORKTABLE", "桌上待整理 / WORKTABLE"],
   "tray-guide": ["拖材料上板，或者先点材料，再点板上的位置。", "Drag a clue onto the board, or select one and then select its spot."],
   "tray-photos": ["上传截图", "Upload screenshots"],
   "tray-note": ["放上桌", "Add to worktable"],
-  "mount-wall": ["钉回展墙", "Pin board to wall"],
+  "mount-wall": ["钉回展墙 / PIN TO WALL", "钉回展墙 / PIN TO WALL"],
   "publish-wall": ["发布到正式展墙", "Publish to the official wall"],
   kit: ["下载框架 ZIP", "Download framework ZIP"],
   hint: ["拖动照片或便签来拼贴。连接模式下，从一颗图钉拉到另一颗，或依次点两颗图钉。点红线可撤下。", "Drag photos or notes to arrange them. In thread mode, drag from one pin to another or select two pins. Select a thread to remove it."],
@@ -52,11 +52,13 @@ const officialWall = ["montage", "material", "research", "design"].includes(wall
 const draftKey = officialWall ? "wall:" + officialWall + (en ? ":en" : ":zh") + (boardId === "main" ? "" : ":" + boardId) : "current";
 let initialWall;
 let placement;
+let queued;
 try {
   const stored = JSON.parse(sessionStorage.getItem("evidence-wall-seed") || "null");
   if (stored?.key === officialWall && (stored.id || "main") === boardId) {
     initialWall = stored.seed;
     placement = { x: stored.x, y: stored.y };
+    queued = stored.queued;
   }
 } catch {}
 element("publish-wall").hidden = !officialWall;
@@ -586,6 +588,12 @@ element("archive").addEventListener("change", async event => {
   render();
   element("make-tools").inert = false;
   element("desk-tray").inert = false;
+  if (embedded && queued) {
+    const rect = board.getBoundingClientRect();
+    const success = tack(queued.clue, rect.left + rect.width * queued.u, rect.top + rect.height * (1 - queued.v), false);
+    if (success) mountLocally(false);
+    else window.parent.postMessage({ type: "evidence-drop-needs-editor" }, location.origin);
+  }
 })();
 
 function imageFrom(src) {
@@ -888,7 +896,7 @@ element("desk-files").addEventListener("change", async event => {
   status(ready.length ? t("已放到工作桌。", "Added to the worktable.") : t("没有读到新图片。", "No new images could be read."));
 });
 
-function tack(id, clientX, clientY) {
+function tack(id, clientX, clientY, sound = true) {
   const clue = tray.find(item => item.id === id);
   if (!clue || project.pieces.length >= maxItems) return;
   const rect = board.getBoundingClientRect();
@@ -901,7 +909,8 @@ function tack(id, clientX, clientY) {
   }, t("已钉上展板。", "Clue pinned to the board."));
   armed = null;
   setTray(tray.filter(item => item.id !== id));
-  playBoardSound("pin");
+  if (sound) playBoardSound("pin");
+  return true;
 }
 
 trayEl.addEventListener("click", event => {
@@ -944,18 +953,21 @@ board.addEventListener("pointerdown", event => {
   tack(armed, event.clientX, event.clientY);
 }, true);
 
-element("mount-wall").addEventListener("click", async () => {
+async function mountLocally(sound = true) {
   if (!embedded) return;
   const button = element("mount-wall");
   button.disabled = true;
   try {
-    playBoardSound("pin");
+    if (sound) playBoardSound("pin");
     await save();
+    await save("room-desk", tray);
     const state = structuredClone(project);
     const geometry = new Map([...cards].map(([id, card]) => [id, card.offsetHeight]));
     const snapshot = await wallSnapshot(state, geometry, false);
     window.parent.postMessage({ type: "evidence-board-mounted", snapshot: { preview: snapshot.preview, hits: snapshot.hits, title: state.title } }, location.origin);
   } catch {
     status(t("无法把线索板挂回展墙。草稿仍在此浏览器。", "Could not hang this board. Your draft is still in this browser."));
+    window.parent.postMessage({ type: "evidence-drop-needs-editor" }, location.origin);
   } finally { button.disabled = false; }
-});
+}
+element("mount-wall").addEventListener("click", () => mountLocally());

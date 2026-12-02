@@ -20,4 +20,4 @@ The editor code in this directory is MIT licensed. Images stay in the browser’
 
 The portfolio uses an additional GitHub-authenticated wall publishing control. The standalone ZIP supports local editing and archives without access to the portfolio repository.
 
-编辑时可以拖动纸张和图钉，调整纸张层级，再用红线连接任意两颗图钉。展墙版还可以先在工作桌放截图和作品链接，选好墙与板后再把材料钉上去。
+编辑时可以拖动纸张和图钉，调整纸张层级，再用红线连接任意两颗图钉。展墙版还可以先在工作桌放截图和作品链接，也可以回到三维房间，把桌上的纸直接拖到选定的展板。

@@ -22,6 +22,29 @@ const labels = {
 };
 document.documentElement.lang = localize("zh-CN", "en");
 for (const [id, label] of Object.entries(labels)) document.getElementById(id).textContent = label;
+const signage = {
+  "wall-title": ["艺术线索室", "Evidence Room"],
+  overview: ["全室", "Room"],
+  "montage-wall": ["蒙太奇", "Montage"],
+  "material-wall": ["影像与材料", "Image / Matter"],
+  "research-wall": ["研究与论文", "Research"],
+  "design-wall": ["产品与华为", "Design"],
+  "edit-mode": ["编辑房间", "Edit"],
+  "edit-wall": ["工作桌", "Worktable"],
+  "new-board": ["＋ 新增展板", "Add board"],
+  "close-editor": ["回房间", "Room"],
+  "index-label": ["作品目录", "Index"],
+};
+function sign(id, primary, secondary) {
+  const target = document.getElementById(id);
+  target.textContent = primary;
+  const sub = document.createElement("span");
+  sub.className = "sign-en";
+  sub.lang = "en";
+  sub.textContent = secondary;
+  target.append(sub);
+}
+for (const [id, [primary, secondary]] of Object.entries(signage)) sign(id, primary, secondary);
 document.querySelector("#standard").href = site + "#exhibition";
 if (english) document.querySelector("#diy-entry").href = "diy/?lang=en";
 const language = document.querySelector("#language");
@@ -302,24 +325,31 @@ function showControls() {
   desk.hidden = !editing;
   addBoard.hidden = !editing || lastView < 0;
   hint.textContent = editing
-    ? localize("点工作桌加材料，点板编辑。拖动展板调整位置。", "Add material at the worktable, select a board to edit, or drag a board to move it.")
+    ? localize("点桌子加线索，拖桌上的纸到展板。点板可编辑。", "Add clues at the table, drag them onto a board, or select a board to edit.")
     : lastView < 0
       ? localize("拖动环看同一间房，点墙走近。", "Drag to look around the room. Select a wall to approach it.")
       : localize("按住左键转视角，滚轮前后走，WASD 或方向键移动。", "Hold and drag to look. Scroll, use WASD, or use the arrow keys to move.");
 }
 
-function openEditor(index, id = "main") {
+function openEditor(index, id = "main", queued) {
   boardChoice = id;
   showControls();
   const board = boards[index];
   const position = placements[id === "main" ? "main-" + index : id] || {};
   try {
     const seed = id === "main" ? roomView.editable(index) : position.board || { version: 1, title: localize("新线索板", "New board"), background: null, pieces: [], lines: [] };
-    sessionStorage.setItem("evidence-wall-seed", JSON.stringify({ key: board.key, seed, id, x: position.x, y: position.y }));
+    sessionStorage.setItem("evidence-wall-seed", JSON.stringify({ key: board.key, seed, id, x: position.x, y: position.y, queued }));
     active = { index, id };
     editorTitle.textContent = board.title + (id === "main" ? "" : localize(" · 新线索板", " · Added board"));
-    frame.src = "diy/?embed=1&wall=" + board.key + "&board=" + id + (english ? "&lang=en" : "");
+    frame.src = "diy/?embed=1&v=6&wall=" + board.key + "&board=" + id + (english ? "&lang=en" : "");
+    editor.classList.toggle("pinning-clue", Boolean(queued));
     editor.showModal();
+    if (queued) {
+      const request = active;
+      setTimeout(() => {
+        if (active === request) editor.classList.remove("pinning-clue");
+      }, 6500);
+    }
   } catch {
     hint.textContent = localize("无法打开工作桌。请检查此浏览器的站点存储设置。", "Could not open the worktable. Check this browser’s site storage settings.");
   }
@@ -327,11 +357,17 @@ function openEditor(index, id = "main") {
 editor.addEventListener("close", () => {
   active = null;
   frame.removeAttribute("src");
+  editor.classList.remove("pinning-clue");
+  refreshDesk();
   editMode.focus();
 });
 window.addEventListener("message", event => {
-  if (event.origin !== location.origin || event.source !== frame.contentWindow || !active ||
-      event.data?.type !== "evidence-board-mounted") return;
+  if (event.origin !== location.origin || event.source !== frame.contentWindow || !active) return;
+  if (event.data?.type === "evidence-drop-needs-editor") {
+    editor.classList.remove("pinning-clue");
+    return;
+  }
+  if (event.data?.type !== "evidence-board-mounted") return;
   const { index, id } = active;
   const data = event.data.snapshot;
   if (!data?.preview?.startsWith("data:image/jpeg;base64,") || !Array.isArray(data.hits)) return;
@@ -341,7 +377,29 @@ window.addEventListener("message", event => {
   editor.close();
 });
 
-import("./art-room.js?v=7").then(({ createRoom }) => createRoom({
+let deskRefresh = 0;
+function refreshDesk() {
+  if (!roomView || !editing || !window.indexedDB) return;
+  const revision = ++deskRefresh;
+  const request = indexedDB.open("yue-chen-evidence-board", 1);
+  request.onupgradeneeded = () => request.result.createObjectStore("drafts");
+  request.onsuccess = () => {
+    const db = request.result;
+    const lookup = db.transaction("drafts").objectStore("drafts").get("room-desk");
+    lookup.onsuccess = () => {
+      if (revision === deskRefresh && editing) roomView.setDesk(lookup.result || []).catch(() => {});
+      db.close();
+    };
+    lookup.onerror = () => db.close();
+  };
+}
+
+const carriedClue = document.createElement("div");
+carriedClue.className = "carried-clue";
+carriedClue.hidden = true;
+carriedClue.setAttribute("aria-hidden", "true");
+document.body.append(carriedClue);
+import("./art-room.js?v=9").then(({ createRoom }) => createRoom({
   stage, boards, english,
   openProject(id) {
     if (typeof id === "object") {
@@ -376,6 +434,26 @@ import("./art-room.js?v=7").then(({ createRoom }) => createRoom({
     openEditor(lastView, boardChoice);
   },
   onBoard: openEditor,
+  onClueDrag(clue, x, y) {
+    carriedClue.hidden = !clue;
+    if (!clue) return;
+    if (carriedClue.dataset.id !== clue.id) {
+      carriedClue.dataset.id = clue.id;
+      carriedClue.textContent = clue.text || localize("截图", "Screenshot");
+      if (clue.src) {
+        const photo = document.createElement("img");
+        photo.src = clue.src;
+        photo.alt = "";
+        carriedClue.prepend(photo);
+      }
+    }
+    carriedClue.style.transform = "translate(" + (x + 10) + "px," + (y + 10) + "px)";
+  },
+  onClueDrop(index, id, clue, uv) {
+    if (!uv) return;
+    playBoardSound("pin");
+    openEditor(index, id, { clue, u: uv.x, v: uv.y });
+  },
   onPlaced(index, id, point) {
     if (!id) return;
     remember(id === "main" ? "main-" + index : id, { index, ...point });
@@ -409,8 +487,10 @@ import("./art-room.js?v=7").then(({ createRoom }) => createRoom({
   editMode.addEventListener("click", () => {
     editing = !editing;
     editMode.setAttribute("aria-pressed", String(editing));
-    editMode.textContent = editing ? localize("完成编辑", "Finish editing") : labels["edit-mode"];
+    sign("edit-mode", editing ? "完成编辑" : "编辑房间", editing ? "Done" : "Edit");
     roomView.setEditing(editing);
+    if (editing) refreshDesk();
+    else roomView.setDesk([]);
     showControls();
   });
   buttons.forEach((button, i) => button.addEventListener("click", () => roomView.goTo(i - 1)));

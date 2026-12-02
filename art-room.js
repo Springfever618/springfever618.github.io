@@ -26,7 +26,21 @@ const layouts = [
 ];
 const threadPaths = [
   [[2, 4], [4, 5], [5, 6], [6, 2], [3, 6], [1, 0], [0, 2], [5, 7]],
-  [[0, 1], [1, 2], [3, 5], [4, 5]],
+  [[0, 1], [1, 2], [3, 5], [4, 5], [1, 5], [5, 6], [3, 4]],
+  [[0, 1], [0, 9], [1, 4], [2, 3], [2, 8], [3, 8], [5, 6], [5, 7], [6, 7], [6, 10], [9, 10]],
+  [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 7], [5, 7], [4, 8], [4, 6], [4, 5]],
+];
+const wallLettering = [
+  ["蒙太奇调查", "MONTAGE"],
+  ["影像、声音与材料", "IMAGE / SOUND / MATTER"],
+  ["研究与论文", "RESEARCH / PUBLICATIONS"],
+  ["产品与华为项目", "DESIGN / HUAWEI"],
+];
+const evidenceLabels = [
+  ["EDIT", "MOTION", "SPACE"],
+  ["SOUND / PARTICLES", "MATERIAL / NETWORK", "AI ART EXHIBITION"],
+  ["LLM / TRUST", "HUMAN–AI INTERACTION", "CHI 2026", "ICHEC 2025", "DAAI", "PROCEDIA CIRP", "JOURNAL OF ENGINEERING DESIGN", "RAG / GENERATIVE DESIGN", "ICHEC 2025", "UNDER REVIEW", "HONG KONG"],
+  ["STRATEGY", "COLOUR", "CMF", "INTERACTION", "CO-DESIGN", "PRODUCT DESIGN", "INTERACTION", "TOUCHWAVE", "BA PROJECT"],
 ];
 
 function randomSource(seed) {
@@ -100,11 +114,15 @@ function snapshotHit(data, u, v) {
 
 async function boardArtwork(board, index, en) {
   const documentLayout = [
-    [[30, 84, 366, 247], [398, 72, 360, 244], [768, 93, 330, 251], [1100, 83, 305, 244], [44, 371, 345, 204], [417, 345, 372, 205], [827, 380, 280, 185], [1116, 373, 284, 220], [51, 633, 413, 185], [494, 625, 423, 185], [962, 656, 403, 185]],
-    [[49, 83, 403, 237], [517, 73, 403, 244], [991, 94, 389, 236], [55, 344, 395, 244], [516, 350, 406, 250], [980, 357, 394, 250], [57, 650, 382, 172], [530, 635, 390, 225], [993, 648, 378, 205]],
+    [[58, 105, 452, 324, -.08], [480, 96, 394, 300, .055], [881, 122, 422, 303, -.07], [1000, 412, 350, 269, .085],
+      [46, 505, 336, 202, .07], [387, 439, 342, 172, -.10], [614, 624, 351, 178, .056], [900, 675, 314, 134, -.075],
+      [1086, 690, 291, 144, .12], [95, 693, 376, 151, -.13], [405, 659, 288, 159, .07]],
+    [[64, 111, 426, 305, -.069], [453, 110, 424, 255, .073], [903, 114, 420, 310, -.09], [83, 389, 386, 267, .108],
+      [531, 340, 422, 292, -.062], [966, 428, 350, 271, .079], [49, 677, 321, 142, -.11], [410, 626, 410, 228, .069],
+      [867, 674, 368, 185, -.068]],
   ];
-  const layout = layouts[index] || documentLayout[index - 2].map(([x,y,w,h], i) => [
-    board.projects[i][1] ? "photo" : "file", x, y, w, h, i % 2 ? .035 : -.028, i,
+  const layout = layouts[index] || documentLayout[index - 2].map(([x, y, w, h, angle], i) => [
+    board.projects[i][1] ? "photo" : "file", x, y, w, h, angle, i,
   ]);
   const published = await fetch("walls/" + board.key + "-" + (en ? "en" : "zh") + ".json", { cache: "no-cache" })
     .then(response => response.ok ? response.json() : null).catch(() => null);
@@ -124,9 +142,17 @@ async function boardArtwork(board, index, en) {
     return { type, left, top, w, h, angle, data, rest, project, id, image };
   }));
   const map = texture(SW, SH, ctx => {
-    ctx.fillStyle = index ? "#645841" : "#4d4335";
+    ctx.fillStyle = ["#493d31", "#4a4235", "#393a33", "#4f4537"][index];
     ctx.fillRect(0, 0, SW, SH);
-    grain(ctx, SW, SH, 59 + index, 47000);
+    grain(ctx, SW, SH, 59 + index, 64000);
+    ctx.strokeStyle = "#bbab8133";
+    ctx.lineWidth = 1;
+    for (let x = 24; x < SW; x += 22) {
+      ctx.beginPath();
+      ctx.moveTo(x, 19);
+      ctx.lineTo(x, SH - 19);
+      ctx.stroke();
+    }
 
     for (const piece of pieces) {
       const { type, left, top, w, h, angle, data, rest, project, image } = piece;
@@ -138,12 +164,20 @@ async function boardArtwork(board, index, en) {
       ctx.shadowBlur = 19;
       ctx.shadowOffsetX = 7;
       ctx.shadowOffsetY = 11;
-      ctx.fillStyle = type === "note" ? data : type === "file" ? "#d6af6b" : "#eee2c7";
+      const folders = ["#ccac72", "#cbcbb4", "#ceb2a3", "#c2bb83"];
+      ctx.fillStyle = type === "note" ? data : type === "file" ? folders[data % folders.length] : "#eee2c7";
       ctx.fillRect(0, 0, w, h);
       ctx.shadowColor = "transparent";
       grain(ctx, w, h, 73, Math.floor(w * h / 127));
       if (type === "photo" || type === "extra") {
-        photo(ctx, image, 12, 12, w - 24, h - (project ? 72 : 33));
+        const isPrint = ["fig-gap.png", "fig-design.png", "huawei-wordcloud.jpg", "huawei-color.jpg", "montage-carousel.png"].includes(project?.[1]);
+        if (isPrint && image) {
+          const fit = Math.min((w - 24) / image.naturalWidth, (h - 70) / image.naturalHeight);
+          const dw = image.naturalWidth * fit, dh = image.naturalHeight * fit;
+          ctx.fillStyle = "#322c24";
+          ctx.fillRect(12, 12, w - 24, h - 70);
+          ctx.drawImage(image, (w - dw) / 2, 12 + (h - 70 - dh) / 2, dw, dh);
+        } else photo(ctx, image, 12, 12, w - 24, h - (project ? 72 : 33));
       }
       if (project) {
         ctx.fillStyle = "#363129";
@@ -151,8 +185,19 @@ async function boardArtwork(board, index, en) {
         const lines = wrap(ctx, project[2], w - 30);
         lines.forEach((line, i) => ctx.fillText(line, 15, (type === "file" ? 55 : h - 32) + i * 29));
         ctx.fillStyle = "#80392a";
-        ctx.font = "19px Georgia, serif";
-        ctx.fillText(project[3], 16, (type === "file" ? 87 : h - 9) + (lines.length - 1) * 28);
+        ctx.font = "bold 16px ui-monospace, monospace";
+        const caption = evidenceLabels[index][data];
+        ctx.fillText(caption, 16, (type === "file" ? 92 : h - 8) + (lines.length - 1) * 28, w - 31);
+        if (type === "file") {
+          ctx.strokeStyle = "#674b3e61";
+          ctx.lineWidth = 1;
+          for (let y = h - 31; y > 106; y -= 12) {
+            ctx.beginPath();
+            ctx.moveTo(16, y);
+            ctx.lineTo(w - 18, y);
+            ctx.stroke();
+          }
+        }
       }
       if (type === "note") {
         ctx.strokeStyle = "#65563c45";
@@ -162,15 +207,23 @@ async function boardArtwork(board, index, en) {
         ctx.fillStyle = "#4b352b";
         ctx.font = "bold 24px Georgia, serif";
         ctx.fillText(rest[en ? 1 : 0], 14, 48);
+        ctx.font = "18px Georgia, serif";
+        ctx.fillText(rest[en ? 0 : 1].toUpperCase(), 14, 73, w - 24);
         ctx.font = "italic 20px Georgia, serif";
-        wrap(ctx, rest[en ? 3 : 2], w - 28).forEach((line, i) => ctx.fillText(line, 14, 81 + i * 27));
+        wrap(ctx, rest[en ? 3 : 2], w - 28).filter((_, i) => 104 + i * 25 < h - 6)
+          .forEach((line, i) => ctx.fillText(line, 14, 104 + i * 25));
       }
       ctx.restore();
     }
 
     ctx.fillStyle = "#e3c9a4";
     ctx.font = "bold 25px Georgia, serif";
-    ctx.fillText(board.title.toUpperCase(), 68, 52);
+    const [zh, english] = wallLettering[index];
+    ctx.fillText(zh, 55, 54);
+    const titleWidth = ctx.measureText(zh).width;
+    ctx.fillStyle = "#d79069";
+    ctx.font = "bold 19px ui-monospace, monospace";
+    ctx.fillText(" / " + english, 64 + titleWidth, 54);
   });
 
   function pin(piece) {
@@ -241,7 +294,7 @@ function string(group, start, end, material) {
   const middle = start.clone().lerp(end, .5);
   middle.y -= .03;
   const curve = new THREE.QuadraticBezierCurve3(start, middle, end);
-  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, .006, 5, false), material));
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 18, .010, 6, false), material));
 }
 
 function wallBoard(parent, art, index, position, angle, width) {
@@ -256,9 +309,9 @@ function wallBoard(parent, art, index, position, angle, width) {
   surface.receiveShadow = true;
   group.add(surface);
   const brass = new THREE.MeshStandardMaterial({ color: "#c7a067", roughness: .42, metalness: .48 });
-  const thread = new THREE.MeshStandardMaterial({ color: "#751c1d", emissive: "#2e0506", emissiveIntensity: .29, roughness: .9 });
+  const thread = new THREE.MeshStandardMaterial({ color: "#b32623", emissive: "#62201c", emissiveIntensity: .67, roughness: .9 });
   const pins = art.pins.map(([x, y]) => vector((x / SW - .5) * width, (.5 - y / SH) * height, .044));
-  for (const pin of pins) bulb(group, .025, brass, pin.x, pin.y, pin.z);
+  for (const pin of pins) bulb(group, .032, brass, pin.x, pin.y, pin.z);
   for (const [start, end] of art.paths) string(group, pins[start], pins[end], thread);
   return { surface, group, width, height, ...art };
 }
@@ -330,7 +383,7 @@ function installRoom(scene) {
     box(avatar, .16, .105, .25, iron, x, .055, -.045);
   }
 
-  return { room, faces, avatar, tabletop };
+  return { room, faces, avatar, desk, tabletop };
 }
 
 function spotlight(scene, x, y, z, target, color) {
@@ -344,7 +397,7 @@ function spotlight(scene, x, y, z, target, color) {
   return light;
 }
 
-export async function createRoom({ stage, boards, english, openProject, onView, onDesk, onBoard, onPlaced }) {
+export async function createRoom({ stage, boards, english, openProject, onView, onDesk, onBoard, onPlaced, onClueDrop, onClueDrag }) {
   const artworks = await Promise.all(boards.map((board, i) => boardArtwork(board, i, english)));
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
@@ -358,7 +411,9 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
   scene.background = new THREE.Color("#121817");
   scene.fog = new THREE.FogExp2("#151d1c", .030);
   scene.add(new THREE.HemisphereLight("#ccd9d3", "#544636", 1.18));
-  const { faces, avatar, tabletop } = installRoom(scene);
+  const { faces, avatar, desk, tabletop } = installRoom(scene);
+  const deskClues = new THREE.Group();
+  desk.add(deskClues);
   const positions = faces.map(face => face.normal.clone().multiplyScalar(-5.41).add(vector(-face.normal.z * 1.08, 2.56, face.normal.x * 1.08)));
   const exhibits = faces.map((face, i) => wallBoard(face.group, artworks[i], i, vector(-1.08, 2.56, -5.41), 0, 6.5));
   exhibits.forEach((item, index) => {
@@ -472,22 +527,23 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
     ray.setFromCamera(pointer, camera);
   }
 
-  function hit(event) {
+  function hit(event, skipDesk = false) {
     aim(event);
     const targets = selectable();
-    if (editing) targets.push(tabletop);
+    if (editing && !skipDesk) targets.push(...deskClues.children, tabletop);
     const first = ray.intersectObjects(targets, false)[0];
     if (!first) return null;
     if (first.object === tabletop) return { desk: true };
+    if (first.object.userData.clue) return { desk: true, clue: first.object.userData.clue };
     for (const [id, item] of mounted) {
       if (item.surface === first.object) {
-        return { index: item.index, id: item.hit?.(first.uv.x, first.uv.y), board: id };
+        return { index: item.index, id: item.hit?.(first.uv.x, first.uv.y), board: id, uv: first.uv };
       }
     }
     const surfaceIndex = exhibits.findIndex(exhibit => exhibit.surface === first.object);
     const index = surfaceIndex >= 0 ? surfaceIndex : faces.findIndex(face => face.wall === first.object);
     const id = surfaceIndex >= 0 ? exhibits[index].hit(first.uv.x, first.uv.y) : null;
-    return { index, id, board: surfaceIndex >= 0 ? "main" : null };
+    return { index, id, board: surfaceIndex >= 0 ? "main" : null, uv: surfaceIndex >= 0 ? first.uv : null };
   }
 
   function relocate(event, item) {
@@ -549,7 +605,10 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
     if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) down.dragged = true;
     const board = down?.grabbed?.board;
     const item = board === "main" ? exhibits[down.grabbed.index] : mounted.get(board);
-    if (down?.dragged && item) {
+    if (down?.dragged && down.grabbed?.clue) {
+      canvas.style.cursor = "grabbing";
+      onClueDrag?.(down.grabbed.clue, event.clientX, event.clientY);
+    } else if (down?.dragged && item) {
       relocate(event, item);
     } else if (down?.dragged && view < 0) {
       overviewAngle = down.angle - (event.clientX - down.x) * .005;
@@ -571,6 +630,12 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
     if (!down) return;
     const { grabbed, dragged } = down;
     down = null;
+    if (dragged && grabbed?.clue) {
+      onClueDrag?.(null);
+      const target = hit(event, true);
+      if (target?.board) onClueDrop?.(target.index, target.board, grabbed.clue.id, target.uv);
+      return;
+    }
     if (dragged) {
       const item = grabbed?.board === "main" ? exhibits[grabbed.index] : mounted.get(grabbed?.board);
       if (item) onPlaced?.(item.index, grabbed.board, { x: item.group.position.x, y: item.group.position.y });
@@ -584,7 +649,7 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
     if (editing && target.board) onBoard?.(target.index, target.board);
     else if (target.id && alreadyThere) openProject(target.id);
   });
-  canvas.addEventListener("pointercancel", () => { down = null; });
+  canvas.addEventListener("pointercancel", () => { down = null; onClueDrag?.(null); });
   function walk(forward, strafe) {
     if (view < 0) return false;
     const nextX = THREE.MathUtils.clamp(eye.x + Math.sin(yaw) * forward - Math.cos(yaw) * strafe, -5.08, 5.08);
@@ -612,6 +677,45 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
     const amount = THREE.MathUtils.clamp(event.deltaY * (event.deltaMode === 0 ? .005 : .12), -.55, .55);
     walk(-amount, 0);
   }, { passive: false });
+  let deskRevision = 0;
+  async function setDesk(entries) {
+    const revision = ++deskRevision;
+    for (const mesh of [...deskClues.children]) {
+      mesh.material.map.dispose();
+      mesh.material.dispose();
+      mesh.geometry.dispose();
+      deskClues.remove(mesh);
+    }
+    // A 3 × 4 spread keeps cards individually pickable on the physical table.
+    const prepared = await Promise.all(entries.slice(0, 12).map(async clue => {
+      const image = clue.src ? new Image() : null;
+      if (image) {
+        image.src = clue.src;
+        await image.decode().catch(() => {});
+      }
+      return { clue, image };
+    }));
+    if (revision !== deskRevision) return;
+    for (const [i, { clue, image }] of prepared.entries()) {
+      const map = texture(300, 230, ctx => {
+        ctx.fillStyle = clue.src ? "#f0ddae" : "#dfbe6e";
+        ctx.fillRect(0, 0, 300, 230);
+        if (image?.naturalWidth) photo(ctx, image, 11, 11, 278, 192);
+        else {
+          ctx.fillStyle = "#342a20";
+          ctx.font = "25px Georgia, serif";
+          wrap(ctx, clue.text || "•", 255).slice(0, 5).forEach((line, lineIndex) => ctx.fillText(line, 21, 46 + lineIndex * 34));
+        }
+      });
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(.40, .30), matte("#ffffff", map));
+      card.rotation.set(-Math.PI / 2, 0, i % 2 ? .12 : -.09);
+      card.position.set(-.61 + (i % 4) * .45, .985 + i * .0008, -.47 + Math.floor(i / 4) * .43);
+      card.userData.clue = clue;
+      deskClues.add(card);
+    }
+    schedule();
+  }
+
   const publicExtras = {};
   artworks.forEach((art, index) => {
     for (const [id, data] of Object.entries(art.extras || {})) {
@@ -623,7 +727,7 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
   });
   onView(view);
   return {
-    goTo, move, mount, updateBoard, publicExtras,
+    goTo, move, mount, updateBoard, publicExtras, setDesk,
     setEditing(value) { editing = value; },
     editable: index => exhibits[index].editable(),
     position(index, id, data) {
