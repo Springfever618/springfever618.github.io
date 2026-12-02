@@ -82,3 +82,4 @@ main { max-width: 1550px; padding: clamp(20px, 4vw, 54px); margin: auto; }
   .workspace { order: -1; width: 100%; }
   .tools { width: 100%; }
 }
+#publish-wall { padding: 8px; color: #f0d2a1; background: #382c1d; border: 1px solid #aaa06a; }

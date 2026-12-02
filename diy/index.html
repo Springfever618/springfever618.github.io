@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>个人 DIY 线索板 · 陈悦</title>
-<link rel="stylesheet" href="diy.css">
-<script src="diy.js" defer></script>
+<link rel="stylesheet" href="diy.css?v=2">
+<script src="diy.js?v=2" defer></script>
 </head>
 <body>
 <header class="bar">
@@ -45,16 +45,18 @@
       </fieldset>
       <div class="tool-group files">
         <button id="export" type="button">导出存档</button>
+        <button id="secure-export" type="button">加密导出</button>
         <button id="import" type="button">打开存档</button>
         <button id="clear-background" type="button">撤下底板</button>
         <button id="undo" type="button" disabled>撤销</button>
       </div>
+      <button id="publish-wall" type="button" hidden>发布到正式展墙</button>
       <a id="framework" href="README.md">复用说明</a>
       <a id="kit" href="evidence-board-kit.zip" download>下载框架 ZIP</a>
       <p id="status" role="status" aria-live="polite"></p>
       <input hidden id="photos" type="file" accept="image/*" multiple>
       <input hidden id="background" type="file" accept="image/*">
-      <input hidden id="archive" type="file" accept=".json,application/json">
+      <input hidden id="archive" type="file" accept=".json,.eboard,application/json">
     </aside>
     <div class="workspace">
       <p id="hint">拖动照片或便签来拼贴。连接模式下，依次点两件材料。点红线可撤下。</p>

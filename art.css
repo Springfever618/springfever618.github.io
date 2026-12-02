@@ -206,3 +206,13 @@ body:has(.threshold[open]), body:has(.project[open]) { overflow: hidden; }
   .room-nav a, .room-nav button { white-space: nowrap; }
   .room-3d .room-panel { grid-template-columns: 1fr; gap: 8px; }
 }
+#sound { min-width: 25px; color: #afa99b; font-size: 18px; line-height: 1; }
+#sound[aria-pressed="true"] { color: #e8bf7c; }
+#move-controls:not([hidden]) { display: flex; gap: 4px; pointer-events: auto; }
+#move-controls button { min-width: 32px; min-height: 32px; border: 1px solid #a38d635c; background: #191d19ed; }
+#view-controls:not([hidden]) { max-width: 100%; }
+#edit-wall { color: #f2cd8e; }
+@media (max-width: 680px) {
+  .room-nav div { gap: 7px; }
+  #sound { min-width: 16px; }
+}

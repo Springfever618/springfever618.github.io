@@ -10,6 +10,8 @@ const labels = {
   "size-label": ["大小", "Size"], "angle-label": ["角度", "Angle"], front: ["移到上层", "Bring to front"],
   remove: ["删除材料", "Remove piece"], export: ["导出存档", "Export board"], import: ["打开存档", "Import board"],
   "clear-background": ["撤下底板", "Remove backdrop"], undo: ["撤销", "Undo"], framework: ["复用说明", "Reuse guide"],
+  "secure-export": ["加密导出", "Export encrypted"],
+  "publish-wall": ["发布到正式展墙", "Publish to the official wall"],
   kit: ["下载框架 ZIP", "Download framework ZIP"],
   hint: ["拖动照片或便签来拼贴。连接模式下，依次点两件材料。点红线可撤下。", "Drag photos or notes to arrange them. In thread mode, select two pieces. Select a thread to remove it."],
 };
@@ -34,6 +36,15 @@ const connect = element("connect");
 const W = 1000;
 const H = 670;
 const maxItems = 50;
+const wall = new URLSearchParams(location.search).get("wall");
+const officialWall = ["montage", "material", "research", "design"].includes(wall) ? wall : null;
+const draftKey = officialWall ? "wall:" + officialWall + (en ? ":en" : ":zh") : "current";
+let initialWall;
+try {
+  const stored = JSON.parse(sessionStorage.getItem("evidence-wall-seed") || "null");
+  if (stored?.key === officialWall) initialWall = stored.seed;
+} catch {}
+element("publish-wall").hidden = !officialWall;
 const maxArchiveBytes = 30 * 1024 * 1024;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const empty = () => ({ version: 1, title: "", background: null, pieces: [], lines: [] });
@@ -65,7 +76,7 @@ function database() {
 async function readDraft() {
   const store = (await database()).transaction("drafts").objectStore("drafts");
   return new Promise((resolve, reject) => {
-    const request = store.get("current");
+    const request = store.get(draftKey);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -75,7 +86,7 @@ async function save() {
   try {
     const tx = (await database()).transaction("drafts", "readwrite");
     tx.onabort = tx.onerror = () => status(storageError);
-    tx.objectStore("drafts").put(snapshot, "current");
+    tx.objectStore("drafts").put(snapshot, draftKey);
   } catch {
     status(storageError);
   }
@@ -398,7 +409,7 @@ function validate(data) {
     throw new Error("Unsupported project format");
   }
   const ids = new Set();
-  const pieces = data.pieces.map(({ id, type, text, src, x, y, width, angle }) => {
+  const pieces = data.pieces.map(({ id, type, text, src, x, y, width, angle, clue }) => {
     if (typeof id !== "string" || !/^[a-z0-9-]{1,55}$/i.test(id) || ids.has(id) ||
         typeof text !== "string" || text.length > 160 ||
         !(type === "photo" ? isImage(src) : type === "note" && src === null) ||
@@ -407,7 +418,7 @@ function validate(data) {
       throw new Error("Invalid piece");
     }
     ids.add(id);
-    return { id, type, text, src, x: clamp(x, 10, W - width - 10), y: clamp(y, 10, H - 58), width, angle };
+    return { id, type, text, src, clue: typeof clue === "string" && /^[a-z0-9-]{1,55}$/.test(clue) ? clue : null, x: clamp(x, 10, W - width - 10), y: clamp(y, 10, H - 58), width, angle };
   });
   const seen = new Set();
   for (const line of data.lines) {
@@ -418,31 +429,74 @@ function validate(data) {
   }
   return { version: 1, title: data.title, background: data.background, pieces, lines: data.lines };
 }
-element("export").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(project)], { type: "application/json" });
+function downloadArchive(data, extension) {
+  const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const download = document.createElement("a");
   download.href = url;
-  download.download = (project.title.replace(/[\\/:*?"<>|]/g, "-") || "evidence-board") + ".json";
+  download.download = (project.title.replace(/[^\p{L}\p{N} _-]/gu, "-") || "evidence-board") + extension;
   download.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   status(t("存档已导出。", "Board exported."));
+}
+element("export").addEventListener("click", () => downloadArchive(project, ".json"));
+
+async function passwordKey(password, salt) {
+  const input = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
+    input, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+function encodeBase64(bytes) {
+  const parts = [];
+  for (let index = 0; index < bytes.length; index += 8192) parts.push(String.fromCharCode(...bytes.subarray(index, index + 8192)));
+  return btoa(parts.join(""));
+}
+const decodeBase64 = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
+
+element("secure-export").addEventListener("click", async () => {
+  const password = prompt(t("设置存档密码（至少 12 个字符）。", "Set a password for this archive (at least 12 characters)."));
+  if (password === null) return;
+  if (password.length < 12) return status(t("密码至少需要 12 个字符。", "Use at least 12 characters."));
+  try {
+    const input = new TextEncoder().encode(JSON.stringify(project));
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await passwordKey(password, salt);
+    const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, input);
+    downloadArchive({ encrypted: 1, salt: encodeBase64(salt), iv: encodeBase64(iv), data: encodeBase64(new Uint8Array(encrypted)) }, ".eboard");
+  } catch {
+    status(t("加密失败。", "Encryption failed."));
+  }
 });
+
+async function readArchive(file) {
+  const archive = JSON.parse(await file.text());
+  if (archive.encrypted !== 1) return validate(archive);
+  const password = prompt(t("输入存档密码。", "Enter the archive password."));
+  if (password === null) return null;
+  const salt = decodeBase64(archive.salt);
+  const iv = decodeBase64(archive.iv);
+  if (salt.length !== 16 || iv.length !== 12) throw new Error("Invalid encrypted archive");
+  const key = await passwordKey(password, salt);
+  const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, decodeBase64(archive.data));
+  return validate(JSON.parse(new TextDecoder().decode(decrypted)));
+}
 element("import").addEventListener("click", () => element("archive").click());
 element("archive").addEventListener("change", async event => {
   const file = event.target.files[0];
   event.target.value = "";
   if (!file) return;
   try {
-    if (file.size > maxArchiveBytes) throw new Error("File too large");
-    const incoming = validate(JSON.parse(await file.text()));
+    if (file.size > maxArchiveBytes * (file.name.endsWith(".eboard") ? 1.4 : 1)) throw new Error("File too large");
+    const incoming = await readArchive(file);
+    if (!incoming) return;
     change(() => {
       project = incoming;
       selected = null;
       sourcePiece = null;
     }, t("已打开存档，可撤销回到此前的板。", "Archive opened. Undo to return to the previous board."));
   } catch {
-    status(t("无法打开此存档。请选择从编辑器导出的 JSON 文件。", "Unable to open the archive. Select a JSON file exported by this editor."));
+    status(t("无法打开此存档。请检查文件格式或密码。", "Unable to open the archive. Check the file format or the password."));
   }
 });
 
@@ -450,7 +504,7 @@ element("archive").addEventListener("change", async event => {
   element("make-tools").inert = true;
   try {
     const saved = await readDraft();
-    if (saved) project = validate(saved);
+    if (saved || initialWall) project = validate(saved || initialWall);
     status(initialStatus);
   } catch {
     status(storageError);
@@ -459,3 +513,150 @@ element("archive").addEventListener("change", async event => {
   render();
   element("make-tools").inert = false;
 })();
+
+function imageFrom(src) {
+  const image = new Image();
+  image.src = src;
+  return image.decode().then(() => image);
+}
+
+function publicImage(image, limit) {
+  const factor = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * factor));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * factor));
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  ctx.font = "bold 10px sans-serif";
+  const label = "YUE CHEN · PREVIEW";
+  const labelWidth = ctx.measureText(label).width;
+  ctx.fillStyle = "#201a16aa";
+  ctx.fillRect(Math.max(0, canvas.width - labelWidth - 10), Math.max(0, canvas.height - 20), labelWidth + 10, 17);
+  ctx.fillStyle = "#fff4dc";
+  ctx.fillText(label, Math.max(0, canvas.width - labelWidth - 6), Math.max(10, canvas.height - 8));
+  return canvas.toDataURL("image/jpeg", .65);
+}
+
+function paintLines(ctx, text, width, maxLines) {
+  const lines = [];
+  for (const paragraph of text.split("\n")) {
+    let line = "";
+    for (const char of paragraph) {
+      if (line && ctx.measureText(line + char).width > width) {
+        lines.push(line);
+        line = "";
+      }
+      line += char;
+    }
+    lines.push(line);
+  }
+  return lines.slice(0, Math.max(0, maxLines));
+}
+
+async function wallSnapshot(snapshot, geometry) {
+  const copy = structuredClone(snapshot);
+  if (copy.background) copy.background = publicImage(await imageFrom(copy.background), 850);
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#64503a";
+  ctx.fillRect(0, 0, W, H);
+  if (copy.background) ctx.drawImage(await imageFrom(copy.background), 0, 0, W, H);
+
+  const hits = [];
+  const pins = new Map();
+  for (const piece of copy.pieces) {
+    const height = geometry.get(piece.id);
+    const { x, y, width, angle, clue } = piece;
+    const rad = angle * Math.PI / 180;
+    ctx.save();
+    ctx.translate(x + width / 2, y + height / 2);
+    ctx.rotate(rad);
+    ctx.translate(-width / 2, -height / 2);
+    ctx.shadowColor = "#251709a0";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = piece.type === "photo" ? "#ebdfc3" : "#dcb76e";
+    ctx.fillRect(0, 0, width, height);
+    ctx.shadowColor = "transparent";
+    let textY = 26;
+    if (piece.src) {
+      piece.src = publicImage(await imageFrom(piece.src), 380);
+      const image = await imageFrom(piece.src);
+      const scale = Math.min((width - 18) / image.naturalWidth, 310 / image.naturalHeight);
+      const imageWidth = image.naturalWidth * scale;
+      const imageHeight = image.naturalHeight * scale;
+      ctx.drawImage(image, (width - imageWidth) / 2, 9, imageWidth, imageHeight);
+      textY = imageHeight + 27;
+    }
+    ctx.font = "18px Georgia, serif";
+    ctx.fillStyle = "#382821";
+    paintLines(ctx, piece.text, width - 20, Math.floor((height - textY) / 21) + 1)
+      .forEach((line, i) => ctx.fillText(line, 10, textY + i * 21));
+    ctx.restore();
+    const dy = 9 - height / 2;
+    pins.set(piece.id, [x + width / 2 - Math.sin(rad) * dy, y + height / 2 + Math.cos(rad) * dy]);
+    hits.push({ x, y, width, height, angle, clue });
+  }
+  for (const [a, b] of copy.lines) {
+    ctx.beginPath();
+    ctx.moveTo(...pins.get(a));
+    ctx.lineTo(...pins.get(b));
+    ctx.strokeStyle = "#9c292d";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  for (const point of pins.values()) {
+    ctx.beginPath();
+    ctx.arc(...point, 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#caa15f";
+    ctx.fill();
+  }
+  return { preview: publicImage(await imageFrom(canvas.toDataURL("image/jpeg", .87)), 1000), board: copy, hits };
+}
+
+let publishing = false;
+element("publish-wall").addEventListener("click", async () => {
+  if (!officialWall || publishing) return;
+  let credential;
+  try { credential = localStorage.getItem("site-editor-token"); } catch {}
+  credential ||= prompt(t("输入有网站仓库写入权限的 GitHub 令牌。", "Enter a GitHub token with write access to the site repository."));
+  if (!credential) return;
+  if (!confirm(t("用当前布局替换公开展墙？公开版只会发布压缩水印图和布局。", "Replace the public wall with this layout? Only watermarked previews and layout data will be published."))) return;
+  const token = credential.trim();
+  const root = "https://api.github.com/repos/Springfever618/springfever618.github.io";
+  const path = "/contents/walls/" + officialWall + (en ? "-en.json" : "-zh.json");
+  const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" };
+  const snapshot = structuredClone(project);
+  const geometry = new Map([...cards].map(([id, card]) => [id, card.offsetHeight]));
+  publishing = true;
+  element("publish-wall").disabled = true;
+  status(t("正在制作公开预览…", "Preparing the public preview…"));
+  try {
+    const permission = await fetch(root, { headers });
+    if (!permission.ok || !(await permission.json()).permissions?.push) throw new Error("permission");
+    const result = await wallSnapshot(snapshot, geometry);
+    const bytes = new TextEncoder().encode(JSON.stringify(result));
+    if (bytes.length > 950000) throw new Error("size");
+    const current = await fetch(root + path + "?ref=main", { headers });
+    if (!current.ok && current.status !== 404) throw new Error("read");
+    const sha = current.ok ? (await current.json()).sha : undefined;
+    const response = await fetch(root + path, {
+      method: "PUT",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Update evidence wall " + officialWall, branch: "main", content: encodeBase64(bytes), sha }),
+    });
+    if (!response.ok) throw new Error(response.status === 409 ? "conflict" : "write");
+    status(t("已提交到 GitHub，网站部署后会更新。", "Committed to GitHub. The wall will update after deployment."));
+  } catch (error) {
+    let message = t("发布失败，草稿还在此浏览器。", "Publishing failed. Your draft remains in this browser.");
+    if (error.message === "permission") message = t("GitHub 令牌没有该仓库的写入权限。", "The GitHub token cannot write to this repository.");
+    if (error.message === "size") message = t("公开版超过大小限制，请减少照片再发布。", "The public preview is too large. Remove some photos and try again.");
+    if (error.message === "conflict") message = t("展墙刚被更新，请核对线上版本后再发布。", "The wall changed during publishing. Check the live version before retrying.");
+    status(message);
+  } finally {
+    publishing = false;
+    element("publish-wall").disabled = false;
+  }
+});

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>线索室 · Chen Yue / The Evidence Room</title>
-<link rel="stylesheet" href="art.css?v=3">
-<script src="art.js?v=3" defer></script>
+<link rel="stylesheet" href="art.css?v=4">
+<script src="art.js?v=4" type="module"></script>
 </head>
 <body>
 <dialog class="threshold" lang="zh-CN" aria-labelledby="intro-title" open>
@@ -24,6 +24,7 @@
     <div>
       <a id="diy-entry" href="diy/">DIY 线索板</a>
       <button type="button" id="replay">重看开场</button>
+      <button id="sound" type="button" aria-label="音效" aria-pressed="false">♪</button>
       <a id="language" href="?lang=en" lang="en">EN</a>
     </div>
   </header>
@@ -38,6 +39,15 @@
       <button type="button" id="overview" aria-pressed="true">第三人称</button>
       <button type="button" id="montage-wall" aria-pressed="false">蒙太奇墙</button>
       <button type="button" id="material-wall" aria-pressed="false">材料与影像墙</button>
+      <button type="button" id="research-wall" aria-pressed="false">研究与论文墙</button>
+      <button type="button" id="design-wall" aria-pressed="false">产品与华为墙</button>
+      <button type="button" id="edit-wall" hidden>编辑这面墙</button>
+    </div>
+    <div id="move-controls" hidden>
+      <button type="button" data-move="left" aria-label="向左移动">←</button>
+      <button type="button" data-move="forward" aria-label="向前移动">↑</button>
+      <button type="button" data-move="back" aria-label="向后移动">↓</button>
+      <button type="button" data-move="right" aria-label="向右移动">→</button>
     </div>
     <details id="project-index">
       <summary id="index-label">作品目录</summary>
