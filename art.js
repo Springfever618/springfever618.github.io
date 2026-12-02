@@ -65,14 +65,23 @@ function renderSound() {
 soundButton.addEventListener("click", () => { toggleSound(); renderSound(); });
 renderSound();
 
-enter.addEventListener("click", () => {
-  intro.close();
-  document.querySelector("#wall-title").focus();
-});
-document.querySelector("#replay").addEventListener("click", () => {
-  intro.showModal();
+function openIntro() {
+  intro.classList.remove("leaving");
+  if (!intro.open) intro.showModal();
   enter.focus();
-});
+}
+function leaveIntro() {
+  if (intro.classList.contains("leaving")) return;
+  const done = () => { intro.close(); intro.classList.remove("leaving"); document.querySelector("#wall-title").focus(); };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+  intro.classList.add("leaving");
+  setTimeout(() => { if (intro.classList.contains("leaving")) done(); }, 1400);
+  playBoardSound("paper");
+}
+enter.addEventListener("click", leaveIntro);
+intro.addEventListener("cancel", event => { event.preventDefault(); leaveIntro(); });
+document.querySelector("#replay").addEventListener("click", openIntro);
+if (location.hash !== "#room") openIntro();
 
 
 const boards = [

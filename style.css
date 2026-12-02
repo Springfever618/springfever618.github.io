@@ -182,3 +182,20 @@ html.intro body > *:not(.intro-stage) { visibility: hidden; }
 .intro-skip { position: absolute; top: 20px; right: 20px; padding: 8px 16px; font: 13px/1 var(--sans); color: #55554f; background: #fff; border: 1px solid #deded9; border-radius: 99px; cursor: pointer; transition: opacity .3s; }
 .intro-skip:hover { background: #f4f4f2; }
 .intro-hint.off, .intro-skip.off { opacity: 0; pointer-events: none; }
+
+/* 艺术版入口（12-03）：顶栏小标签＋首页、展览页缩略卡片 */
+.art-link { flex-shrink: 0; margin-right: 12px; padding: 3px 11px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.art-link:hover { color: var(--text); border-color: var(--muted); text-decoration: none; }
+.art-card { display: grid; grid-template-columns: 168px 1fr; gap: 16px; align-items: center; max-width: 520px; margin-top: 32px; padding: 10px 18px 10px 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); text-decoration: none; transition: border-color .2s; }
+.art-card:hover { border-color: var(--muted); text-decoration: none; }
+.art-card img { width: 168px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; display: block; }
+.art-card b { display: block; font-size: 15px; margin-bottom: 4px; }
+.art-card small { display: block; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.art-card.art-entry { margin: 4px 0 28px; }
+@media (max-width: 560px) {
+  .art-card { grid-template-columns: 112px 1fr; gap: 12px; }
+  .art-card img { width: 112px; }
+  .art-link { padding: 2px 8px; margin-right: 8px; font-size: 12px; }
+}
+@media (max-width: 440px) { .art-link { display: none; } }

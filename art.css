@@ -14,24 +14,31 @@ a { color: inherit; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid #e09353; outline-offset: 5px; }
 body:has(.threshold[open]), body:has(.project[open]) { overflow: hidden; }
-.threshold {
+.threshold, .threshold:modal {
   position: fixed;
   inset: 0;
   z-index: 2;
-  width: 100%;
+  width: 100vw;
   max-width: none;
   height: 100dvh;
   max-height: none;
   margin: 0;
   padding: clamp(22px, 6vw, 72px);
   border: 0;
-  background: radial-gradient(ellipse at 69% 10%, #625442, transparent 52%), #1a2126;
+  background: radial-gradient(ellipse at 50% 30%, rgba(98, 84, 66, .35), transparent 60%), rgba(12, 16, 18, .62);
+  -webkit-backdrop-filter: blur(16px) brightness(.7);
+  backdrop-filter: blur(16px) brightness(.7);
   color: var(--ink);
   overflow: auto;
 }
+.threshold::backdrop { background: transparent; }
 .threshold[open] { display: grid; align-items: center; }
-.threshold.leaving { animation: clear-room .7s ease both; pointer-events: none; }
-@keyframes clear-room { to { opacity: 0; } }
+.threshold.leaving { animation: clear-room 1.4s cubic-bezier(.4, 0, .2, 1) both; pointer-events: none; }
+.threshold.leaving .mist::before, .threshold.leaving .mist::after { animation: drift-out 1.4s ease-in both; }
+.threshold.leaving .threshold-content { animation: text-out .6s ease both; }
+@keyframes clear-room { 0% { opacity: 1; } 100% { opacity: 0; -webkit-backdrop-filter: blur(0) brightness(1); backdrop-filter: blur(0) brightness(1); } }
+@keyframes drift-out { to { transform: scale(1.9); opacity: 0; } }
+@keyframes text-out { to { opacity: 0; transform: translateY(-14px); filter: blur(6px); } }
 .mist {
   position: fixed;
   inset: 0;
@@ -41,17 +48,27 @@ body:has(.threshold[open]), body:has(.project[open]) { overflow: hidden; }
 .mist::before, .mist::after {
   content: "";
   position: absolute;
-  inset: -25%;
+  inset: -30%;
   background:
-    radial-gradient(ellipse at 35% 58%, #bbcbd055, transparent 36%),
-    radial-gradient(ellipse at 68% 68%, #b1bec65c, transparent 32%),
-    radial-gradient(ellipse at 70% 30%, #c8c9ae40, transparent 32%);
-  filter: blur(24px);
-  animation: drift 14s ease-in-out infinite alternate;
+    radial-gradient(ellipse at 30% 60%, #c9d3d466, transparent 34%),
+    radial-gradient(ellipse at 70% 70%, #b8c3c866, transparent 30%),
+    radial-gradient(ellipse at 66% 28%, #d4ceb455, transparent 30%),
+    radial-gradient(ellipse at 18% 22%, #aab5b844, transparent 26%),
+    radial-gradient(ellipse at 50% 90%, #c3cacb55, transparent 34%);
+  filter: blur(34px);
+  animation: drift 16s ease-in-out infinite alternate;
 }
-.mist::after { animation-duration: 19s; animation-direction: alternate-reverse; }
-@keyframes drift { from { transform: translateX(-12%) scale(1.12); } to { transform: translateX(12%) scale(1.36); } }
+.mist::after { animation-duration: 23s; animation-direction: alternate-reverse; opacity: .8; }
+@keyframes drift { from { transform: translateX(-10%) scale(1.1) rotate(-2deg); } to { transform: translateX(10%) scale(1.35) rotate(2deg); } }
 .threshold-content { position: relative; width: min(100%, 660px); margin: auto; text-shadow: 0 2px 18px #0b1116; }
+.threshold[open]:not(.leaving) .threshold-content > * { animation: emerge 1.6s cubic-bezier(.2, .7, .2, 1) both; }
+.threshold-content > :nth-child(2) { animation-delay: .7s !important; }
+.threshold-content > :nth-child(3) { animation-delay: 1.4s !important; }
+.threshold-content > :nth-child(4) { animation-delay: 2.1s !important; }
+@keyframes emerge { from { opacity: 0; transform: translateY(12px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .mist::before, .mist::after, .threshold[open] .threshold-content > * { animation: none !important; }
+}
 .threshold h1, .wall-heading h2, .project h2 { font-family: Georgia, "Songti SC", serif; }
 .threshold h1 { margin: 0 0 26px; font-size: clamp(36px, 7vw, 72px); line-height: 1.08; }
 .threshold h1 span { display: block; margin-top: 8px; color: #d6c1a4; font-size: .55em; font-weight: normal; }
