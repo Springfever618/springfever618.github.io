@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>个人 DIY 线索板 · 陈悦</title>
-<link rel="stylesheet" href="diy.css?v=2">
-<script src="diy.js?v=2" defer></script>
+<link rel="stylesheet" href="diy.css?v=4">
+<script src="diy.js?v=4" type="module"></script>
 </head>
 <body>
 <header class="bar">
@@ -22,6 +22,19 @@
   </header>
   <div class="studio">
     <aside class="tools">
+      <button id="mount-wall" type="button" hidden>钉回展墙</button>
+      <section id="desk-tray" hidden>
+        <h2 id="tray-title">桌上待整理</h2>
+        <p id="tray-guide">拖材料上板，或者先点材料，再点板上的位置。</p>
+        <div class="tool-group">
+          <button id="tray-photos" type="button">上传截图</button>
+          <button id="tray-note" type="button">写作品或论文</button>
+        </div>
+        <textarea id="tray-text" rows="2" maxlength="160" aria-label="新线索内容" placeholder="标题、摘要或线索"></textarea>
+        <input id="tray-url" type="url" maxlength="500" aria-label="作品链接（可选）" placeholder="作品或论文链接（可选）">
+        <div id="desk-items"></div>
+        <input hidden id="desk-files" type="file" accept="image/*" multiple>
+      </section>
       <label id="title-label" for="board-title">板名</label>
       <input id="board-title" maxlength="70" autocomplete="off">
       <div class="tool-group" id="make-tools">
@@ -39,7 +52,8 @@
         <label id="angle-label" for="angle">角度</label>
         <input id="angle" type="range" min="-35" max="35" step="1">
         <div class="tool-group">
-          <button id="front" type="button">移到上层</button>
+          <button id="front" type="button">移到最上层</button>
+          <button id="back-layer" type="button">移到最下层</button>
           <button id="remove" type="button">删除材料</button>
         </div>
       </fieldset>
@@ -64,6 +78,7 @@
         <div id="board" tabindex="0" aria-label="编辑线索板">
           <div id="items"></div>
           <div id="threads"></div>
+          <div id="pins"></div>
         </div>
       </div>
     </div>

@@ -83,3 +83,38 @@ main { max-width: 1550px; padding: clamp(20px, 4vw, 54px); margin: auto; }
   .tools { width: 100%; }
 }
 #publish-wall { padding: 8px; color: #f0d2a1; background: #382c1d; border: 1px solid #aaa06a; }
+
+#pins { position: absolute; inset: 0; pointer-events: none; }
+.piece::before { display: none; }
+.pushpin {
+  position: absolute; width: 20px; height: 20px; border: 2px solid #513215; border-radius: 50%;
+  padding: 0; transform: translate(-50%, -50%); pointer-events: auto; touch-action: none;
+  background: radial-gradient(circle at 34% 25%, #f8c47f, #b77f3b 58%, #5b3d22);
+  box-shadow: 1px 3px 6px #21130b99; cursor: move;
+}
+.pushpin.anchor { outline: 4px solid #c7524a; }
+.connecting .pushpin { cursor: crosshair; }
+.embedded .bar, .embedded .heading, .embedded #framework, .embedded #kit { display: none; }
+.embedded main { padding: 12px; }
+.embedded .studio { grid-template-columns: minmax(207px, 250px) minmax(0, 1fr); gap: 12px; }
+#desk-tray:not([hidden]) { display: grid; gap: 7px; }
+#desk-tray h2 { margin: 0; font: bold 17px Georgia, "Songti SC", serif; }
+#desk-tray p { margin: 0; color: var(--muted); font-size: 12px; }
+#desk-items { min-height: 47px; max-height: 152px; overflow: auto; display: flex; flex-wrap: wrap; gap: 5px; padding: 6px; background: #34261c; }
+.desk-clue {
+  width: 62px; min-height: 38px; padding: 3px; border: 1px solid #d8ba82;
+  background: #e4c58f; color: #3d2b17; text-align: left; font-size: 11px; overflow-wrap: anywhere;
+  cursor: grab; touch-action: none; user-select: none;
+}
+.desk-clue img { width: 100%; max-height: 51px; object-fit: cover; display: block; pointer-events: none; }
+.desk-clue[aria-pressed="true"] { outline: 2px solid #f29359; }
+.clue-ghost { position: fixed; z-index: 4; top: 0; left: 0; pointer-events: none; opacity: .88; }
+#mount-wall { padding: 9px; border: 1px solid #e4bb72; color: #302419; background: #e4bb72; font-weight: 650; }
+@media (max-width: 730px) {
+  .embedded .studio { display: grid; grid-template-columns: minmax(122px, .55fr) minmax(0, 1fr); }
+  .embedded main { padding: 7px; }
+  .embedded .workspace { order: 0; position: sticky; top: 8px; }
+  .embedded .tools { padding: 7px; }
+  .embedded .tool-group { grid-template-columns: minmax(0, 1fr); }
+}
+.thread-preview { position: absolute; height: 3px; background: #d44137; transform-origin: left center; pointer-events: none; }

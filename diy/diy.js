@@ -1,3 +1,5 @@
+import { playBoardSound } from "./board-sound.js";
+
 const en = new URLSearchParams(location.search).get("lang") === "en";
 const t = (zh, english) => en ? english : zh;
 const element = id => document.getElementById(id);
@@ -7,13 +9,19 @@ const labels = {
   "title-label": ["板名", "Board title"], "place-photos": ["上传照片", "Upload photos"],
   "place-background": ["上传底板", "Upload backdrop"], "add-note": ["＋ 加便签", "+ Add note"],
   connect: ["用红线连接", "Connect with thread"], "selection-label": ["选中材料", "Selected piece"], "caption-label": ["文字", "Text"],
-  "size-label": ["大小", "Size"], "angle-label": ["角度", "Angle"], front: ["移到上层", "Bring to front"],
+  "size-label": ["大小", "Size"], "angle-label": ["角度", "Angle"], front: ["移到最上层", "Bring to front"],
   remove: ["删除材料", "Remove piece"], export: ["导出存档", "Export board"], import: ["打开存档", "Import board"],
   "clear-background": ["撤下底板", "Remove backdrop"], undo: ["撤销", "Undo"], framework: ["复用说明", "Reuse guide"],
   "secure-export": ["加密导出", "Export encrypted"],
+  "back-layer": ["移到最下层", "Send to back"],
+  "tray-title": ["桌上待整理", "On the worktable"],
+  "tray-guide": ["拖材料上板，或者先点材料，再点板上的位置。", "Drag a clue onto the board, or select one and then select its spot."],
+  "tray-photos": ["上传截图", "Upload screenshots"],
+  "tray-note": ["放上桌", "Add to worktable"],
+  "mount-wall": ["钉回展墙", "Pin board to wall"],
   "publish-wall": ["发布到正式展墙", "Publish to the official wall"],
   kit: ["下载框架 ZIP", "Download framework ZIP"],
-  hint: ["拖动照片或便签来拼贴。连接模式下，依次点两件材料。点红线可撤下。", "Drag photos or notes to arrange them. In thread mode, select two pieces. Select a thread to remove it."],
+  hint: ["拖动照片或便签来拼贴。连接模式下，从一颗图钉拉到另一颗，或依次点两颗图钉。点红线可撤下。", "Drag photos or notes to arrange them. In thread mode, drag from one pin to another or select two pins. Select a thread to remove it."],
 };
 document.documentElement.lang = t("zh-CN", "en");
 document.title = t("个人 DIY 线索板 · 陈悦", "DIY Evidence Board · Yue Chen");
@@ -37,14 +45,33 @@ const W = 1000;
 const H = 670;
 const maxItems = 50;
 const wall = new URLSearchParams(location.search).get("wall");
+const embedded = new URLSearchParams(location.search).get("embed") === "1";
+const requestedBoard = new URLSearchParams(location.search).get("board");
+const boardId = /^[a-f0-9-]{36}$/i.test(requestedBoard || "") ? requestedBoard : "main";
 const officialWall = ["montage", "material", "research", "design"].includes(wall) ? wall : null;
-const draftKey = officialWall ? "wall:" + officialWall + (en ? ":en" : ":zh") : "current";
+const draftKey = officialWall ? "wall:" + officialWall + (en ? ":en" : ":zh") + (boardId === "main" ? "" : ":" + boardId) : "current";
 let initialWall;
+let placement;
 try {
   const stored = JSON.parse(sessionStorage.getItem("evidence-wall-seed") || "null");
-  if (stored?.key === officialWall) initialWall = stored.seed;
+  if (stored?.key === officialWall && (stored.id || "main") === boardId) {
+    initialWall = stored.seed;
+    placement = { x: stored.x, y: stored.y };
+  }
 } catch {}
 element("publish-wall").hidden = !officialWall;
+element("mount-wall").hidden = !embedded;
+element("desk-tray").hidden = !embedded;
+document.body.classList.toggle("embedded", embedded);
+if (embedded) {
+  element("place-photos").textContent = t("直接贴照片", "Pin photos directly");
+  element("add-note").textContent = t("直接贴便签", "Pin a note directly");
+  element("tray-text").placeholder = t("作品、论文标题或线索", "Project, publication title, or clue");
+  element("tray-url").placeholder = t("链接（可选）", "Link (optional)");
+  element("tray-text").setAttribute("aria-label", t("新线索内容", "New clue text"));
+  element("tray-url").setAttribute("aria-label", t("作品或论文链接", "Project or paper link"));
+  element("board").setAttribute("aria-label", t("编辑线索板", "Edit evidence board"));
+}
 const maxArchiveBytes = 30 * 1024 * 1024;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const empty = () => ({ version: 1, title: "", background: null, pieces: [], lines: [] });
@@ -56,6 +83,7 @@ let drag = null;
 let scale = 1;
 const undo = [];
 const cards = new Map();
+const pinLayer = element("pins");
 
 function status(message) {
   element("status").textContent = message;
@@ -73,20 +101,23 @@ function database() {
   });
   return db;
 }
-async function readDraft() {
+async function readDraft(key = draftKey) {
   const store = (await database()).transaction("drafts").objectStore("drafts");
   return new Promise((resolve, reject) => {
-    const request = store.get(draftKey);
+    const request = store.get(key);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
-async function save() {
-  const snapshot = structuredClone(project);
+async function save(key = draftKey, value = project) {
+  const snapshot = structuredClone(value);
   try {
     const tx = (await database()).transaction("drafts", "readwrite");
-    tx.onabort = tx.onerror = () => status(storageError);
-    tx.objectStore("drafts").put(snapshot, draftKey);
+    tx.objectStore("drafts").put(snapshot, key);
+    await new Promise(resolve => {
+      tx.oncomplete = resolve;
+      tx.onabort = tx.onerror = () => { status(storageError); resolve(); };
+    });
   } catch {
     status(storageError);
   }
@@ -117,11 +148,25 @@ function position(card, piece) {
 function pin(piece) {
   const card = cards.get(piece.id);
   const r = piece.angle * Math.PI / 180;
-  const dy = 9 - card.offsetHeight / 2;
-  return { x: piece.x + piece.width / 2 - Math.sin(r) * dy, y: piece.y + card.offsetHeight / 2 + Math.cos(r) * dy };
+  const dx = ((piece.pinX ?? .5) - .5) * piece.width;
+  const dy = (piece.pinY === undefined ? 9 : piece.pinY * card.offsetHeight) - card.offsetHeight / 2;
+  return { x: piece.x + piece.width / 2 + Math.cos(r) * dx - Math.sin(r) * dy,
+    y: piece.y + card.offsetHeight / 2 + Math.sin(r) * dx + Math.cos(r) * dy };
+}
+
+function updatePins() {
+  for (const piece of project.pieces) {
+    const marker = pinLayer.querySelector('[data-id="' + piece.id + '"]');
+    if (!marker) continue;
+    const point = pin(piece);
+    marker.style.left = point.x + "px";
+    marker.style.top = point.y + "px";
+    marker.classList.toggle("anchor", sourcePiece === piece.id);
+  }
 }
 
 function drawThreads() {
+  updatePins();
   threads.replaceChildren();
   const pieces = new Map(project.pieces.map(piece => [piece.id, piece]));
   for (const [index, line] of project.lines.entries()) {
@@ -165,6 +210,7 @@ function render(focus) {
   connect.setAttribute("aria-pressed", String(connecting));
   cards.clear();
   items.replaceChildren();
+  pinLayer.replaceChildren();
   for (const piece of project.pieces) {
     const card = document.createElement("button");
     card.type = "button";
@@ -185,6 +231,12 @@ function render(focus) {
     position(card, piece);
     cards.set(piece.id, card);
     items.append(card);
+    const marker = document.createElement("button");
+    marker.type = "button";
+    marker.className = "pushpin";
+    marker.dataset.id = piece.id;
+    marker.setAttribute("aria-label", t("图钉：", "Pin: ") + (piece.text || t("照片", "Photo")));
+    pinLayer.append(marker);
   }
   readSelection();
   drawThreads();
@@ -205,6 +257,7 @@ function choose(id) {
   if (!sourcePiece) {
     sourcePiece = id;
     readSelection();
+    updatePins();
     status(t("已选起点，再点一件材料。", "Start selected. Select another piece."));
     return;
   }
@@ -213,9 +266,11 @@ function choose(id) {
   const duplicate = project.lines.some(([a, b]) => (a === start && b === id) || (a === id && b === start));
   if (start === id || duplicate) {
     readSelection();
+    updatePins();
     status(start === id ? t("已取消起点。", "Start cleared.") : t("这两件材料已相连。", "These pieces are already connected."));
     return;
   }
+  playBoardSound("thread");
   change(() => project.lines.push([start, id]), t("红线已连上。", "Thread added."), id);
 }
 
@@ -245,13 +300,13 @@ items.addEventListener("pointermove", event => {
 });
 function endDrag(event) {
   if (!drag || drag.pointer !== event.pointerId) return;
-  if (drag.moved) save();
+  if (drag.moved) { save(); playBoardSound("pin"); }
   drag = null;
 }
 items.addEventListener("lostpointercapture", endDrag);
 items.addEventListener("click", event => {
   const card = event.target.closest(".piece");
-  if (card) choose(card.dataset.id);
+  if (card && !connecting) choose(card.dataset.id);
 });
 items.addEventListener("keydown", event => {
   const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -289,13 +344,17 @@ for (const [field, key] of [[caption, "text"], [size, "width"], [angle, "angle"]
     });
   });
 }
-element("front").addEventListener("click", () => {
-  const piece = selectedCard();
-  change(() => {
-    project.pieces.splice(project.pieces.indexOf(piece), 1);
-    project.pieces.push(piece);
-  }, initialStatus, piece.id);
-});
+for (const [button, front] of [["front", true], ["back-layer", false]]) {
+  element(button).addEventListener("click", () => {
+    const piece = selectedCard();
+    if (!piece) return;
+    change(() => {
+      project.pieces.splice(project.pieces.indexOf(piece), 1);
+      if (front) project.pieces.push(piece);
+      else project.pieces.unshift(piece);
+    }, initialStatus, piece.id);
+  });
+}
 element("remove").addEventListener("click", () => {
   const id = selected;
   change(() => {
@@ -319,6 +378,7 @@ function addPiece(type, text, src) {
 }
 element("add-note").addEventListener("click", () => {
   if (project.pieces.length >= maxItems) return status(t("此线索板最多放 50 件材料。", "A board can hold up to 50 pieces."));
+  playBoardSound("pin");
   change(() => addPiece("note", t("新线索", "New clue"), null), initialStatus, caption);
   caption.select();
 });
@@ -368,6 +428,7 @@ async function upload(files, backdrop) {
       if (backdrop) project.background = allowed[0];
       else for (const src of allowed) addPiece("photo", "", src);
     }, message);
+    playBoardSound("pin");
   } finally {
     uploading = false;
   }
@@ -402,6 +463,14 @@ function isImage(value) {
   return typeof value === "string" && /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(value);
 }
 
+function safeLink(raw) {
+  if (typeof raw !== "string" || raw.length > 500) return null;
+  try {
+    const url = new URL(raw);
+    return ["https:", "http:"].includes(url.protocol) ? url.href : null;
+  } catch { return null; }
+}
+
 function validate(data) {
   if (data?.version !== 1 || typeof data.title !== "string" || data.title.length > 70 ||
       !(data.background === null || isImage(data.background)) ||
@@ -409,7 +478,7 @@ function validate(data) {
     throw new Error("Unsupported project format");
   }
   const ids = new Set();
-  const pieces = data.pieces.map(({ id, type, text, src, x, y, width, angle, clue }) => {
+  const pieces = data.pieces.map(({ id, type, text, src, x, y, width, angle, clue, pinX, pinY, url }) => {
     if (typeof id !== "string" || !/^[a-z0-9-]{1,55}$/i.test(id) || ids.has(id) ||
         typeof text !== "string" || text.length > 160 ||
         !(type === "photo" ? isImage(src) : type === "note" && src === null) ||
@@ -418,7 +487,9 @@ function validate(data) {
       throw new Error("Invalid piece");
     }
     ids.add(id);
-    return { id, type, text, src, clue: typeof clue === "string" && /^[a-z0-9-]{1,55}$/.test(clue) ? clue : null, x: clamp(x, 10, W - width - 10), y: clamp(y, 10, H - 58), width, angle };
+    const pin = value => Number.isFinite(value) ? clamp(value, 0, 1) : undefined;
+    const link = safeLink(url);
+    return { id, type, text, src, url: link, pinX: pin(pinX), pinY: pin(pinY), clue: typeof clue === "string" && /^[a-z0-9-]{1,55}$/.test(clue) ? clue : null, x: clamp(x, 10, W - width - 10), y: clamp(y, 10, H - 58), width, angle };
   });
   const seen = new Set();
   for (const line of data.lines) {
@@ -502,9 +573,11 @@ element("archive").addEventListener("change", async event => {
 
 (async () => {
   element("make-tools").inert = true;
+  element("desk-tray").inert = true;
   try {
     const saved = await readDraft();
     if (saved || initialWall) project = validate(saved || initialWall);
+    if (embedded) { tray = (await readDraft("room-desk")) || []; drawTray(); }
     status(initialStatus);
   } catch {
     status(storageError);
@@ -512,6 +585,7 @@ element("archive").addEventListener("change", async event => {
   updateScale();
   render();
   element("make-tools").inert = false;
+  element("desk-tray").inert = false;
 })();
 
 function imageFrom(src) {
@@ -553,9 +627,9 @@ function paintLines(ctx, text, width, maxLines) {
   return lines.slice(0, Math.max(0, maxLines));
 }
 
-async function wallSnapshot(snapshot, geometry) {
+async function wallSnapshot(snapshot, geometry, published = true) {
   const copy = structuredClone(snapshot);
-  if (copy.background) copy.background = publicImage(await imageFrom(copy.background), 850);
+  if (published && copy.background) copy.background = publicImage(await imageFrom(copy.background), 850);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -582,7 +656,7 @@ async function wallSnapshot(snapshot, geometry) {
     ctx.shadowColor = "transparent";
     let textY = 26;
     if (piece.src) {
-      piece.src = publicImage(await imageFrom(piece.src), 380);
+      if (published) piece.src = publicImage(await imageFrom(piece.src), 380);
       const image = await imageFrom(piece.src);
       const scale = Math.min((width - 18) / image.naturalWidth, 310 / image.naturalHeight);
       const imageWidth = image.naturalWidth * scale;
@@ -595,9 +669,11 @@ async function wallSnapshot(snapshot, geometry) {
     paintLines(ctx, piece.text, width - 20, Math.floor((height - textY) / 21) + 1)
       .forEach((line, i) => ctx.fillText(line, 10, textY + i * 21));
     ctx.restore();
-    const dy = 9 - height / 2;
-    pins.set(piece.id, [x + width / 2 - Math.sin(rad) * dy, y + height / 2 + Math.cos(rad) * dy]);
-    hits.push({ x, y, width, height, angle, clue });
+    const dx = ((piece.pinX ?? .5) - .5) * width;
+    const dy = (piece.pinY === undefined ? 9 : piece.pinY * height) - height / 2;
+    pins.set(piece.id, [x + width / 2 + Math.cos(rad) * dx - Math.sin(rad) * dy, y + height / 2 + Math.sin(rad) * dx + Math.cos(rad) * dy]);
+    hits.push({ x, y, width, height, angle, clue, text: piece.text, url: piece.url,
+      ...(!clue && piece.src ? { src: published ? piece.src : publicImage(await imageFrom(piece.src), 270) } : {}) });
   }
   for (const [a, b] of copy.lines) {
     ctx.beginPath();
@@ -613,7 +689,7 @@ async function wallSnapshot(snapshot, geometry) {
     ctx.fillStyle = "#caa15f";
     ctx.fill();
   }
-  return { preview: publicImage(await imageFrom(canvas.toDataURL("image/jpeg", .87)), 1000), board: copy, hits };
+  return { preview: published ? publicImage(await imageFrom(canvas.toDataURL("image/jpeg", .87)), 1000) : canvas.toDataURL("image/jpeg", .74), board: copy, hits };
 }
 
 let publishing = false;
@@ -637,11 +713,16 @@ element("publish-wall").addEventListener("click", async () => {
     const permission = await fetch(root, { headers });
     if (!permission.ok || !(await permission.json()).permissions?.push) throw new Error("permission");
     const result = await wallSnapshot(snapshot, geometry);
-    const bytes = new TextEncoder().encode(JSON.stringify(result));
-    if (bytes.length > 950000) throw new Error("size");
     const current = await fetch(root + path + "?ref=main", { headers });
     if (!current.ok && current.status !== 404) throw new Error("read");
-    const sha = current.ok ? (await current.json()).sha : undefined;
+    const previous = current.ok ? await current.json() : null;
+    const priorState = previous ? JSON.parse(new TextDecoder().decode(decodeBase64(previous.content.replace(/\s/g, "")))) : {};
+    const nextState = boardId === "main"
+      ? { ...priorState, ...result, ...Object.fromEntries(Object.entries(placement || {}).filter(([, value]) => Number.isFinite(value))) }
+      : { ...priorState, extras: { ...priorState.extras, [boardId]: { ...result, ...placement } } };
+    const bytes = new TextEncoder().encode(JSON.stringify(nextState));
+    if (bytes.length > 950000) throw new Error("size");
+    const sha = previous?.sha;
     const response = await fetch(root + path, {
       method: "PUT",
       headers: { ...headers, "Content-Type": "application/json" },
@@ -659,4 +740,222 @@ element("publish-wall").addEventListener("click", async () => {
     publishing = false;
     element("publish-wall").disabled = false;
   }
+});
+
+let pinDrag = null;
+let threadDrag = null;
+let skipPinClick = false;
+pinLayer.addEventListener("pointerdown", event => {
+  const id = event.target.dataset.id;
+  if (!id || event.button !== 0) return;
+  if (connecting) {
+    threadDrag = { id, pointer: event.pointerId, x: event.clientX, y: event.clientY };
+    event.target.setPointerCapture(event.pointerId);
+    return;
+  }
+  const piece = project.pieces.find(item => item.id === id);
+  if (!piece) return;
+  event.preventDefault();
+  selected = id;
+  readSelection();
+  event.target.focus();
+  event.target.setPointerCapture(event.pointerId);
+  pinDrag = { id, pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+});
+pinLayer.addEventListener("pointermove", event => {
+  if (threadDrag?.pointer === event.pointerId &&
+      Math.hypot(event.clientX - threadDrag.x, event.clientY - threadDrag.y) > 4) {
+    const start = pin(project.pieces.find(item => item.id === threadDrag.id));
+    const rect = board.getBoundingClientRect();
+    const dx = (event.clientX - rect.left) / scale - start.x;
+    const dy = (event.clientY - rect.top) / scale - start.y;
+    if (!threadDrag.line) {
+      threadDrag.line = document.createElement("i");
+      threadDrag.line.className = "thread-preview";
+      pinLayer.prepend(threadDrag.line);
+    }
+    Object.assign(threadDrag.line.style, { left: start.x + "px", top: start.y + "px",
+      width: Math.hypot(dx, dy) + "px", transform: "rotate(" + Math.atan2(dy, dx) + "rad)" });
+    return;
+  }
+  if (!pinDrag || pinDrag.pointer !== event.pointerId) return;
+  const piece = project.pieces.find(item => item.id === pinDrag.id);
+  if (!piece) return;
+  if (!pinDrag.moved) {
+    if (Math.hypot(event.clientX - pinDrag.x, event.clientY - pinDrag.y) < 3) return;
+    remember();
+    pinDrag.moved = true;
+  }
+  const rect = board.getBoundingClientRect();
+  const height = cards.get(piece.id).offsetHeight;
+  const x = (event.clientX - rect.left) / scale - piece.x - piece.width / 2;
+  const y = (event.clientY - rect.top) / scale - piece.y - height / 2;
+  const rad = piece.angle * Math.PI / 180;
+  piece.pinX = clamp(.5 + (Math.cos(rad) * x + Math.sin(rad) * y) / piece.width, .025, .975);
+  piece.pinY = clamp(.5 + (-Math.sin(rad) * x + Math.cos(rad) * y) / height, .035, .965);
+  drawThreads();
+});
+pinLayer.addEventListener("pointerup", event => {
+  if (threadDrag?.pointer !== event.pointerId || !threadDrag.line) return;
+  const start = threadDrag.id;
+  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(".pushpin")?.dataset.id;
+  threadDrag.line.remove();
+  threadDrag = null;
+  skipPinClick = true;
+  setTimeout(() => { skipPinClick = false; }, 0);
+  if (!target || target === start) return;
+  sourcePiece = start;
+  choose(target);
+});
+pinLayer.addEventListener("lostpointercapture", event => {
+  if (threadDrag?.pointer === event.pointerId) {
+    threadDrag.line?.remove();
+    threadDrag = null;
+  }
+  if (!pinDrag || pinDrag.pointer !== event.pointerId) return;
+  if (pinDrag.moved) { save(); playBoardSound("pin"); }
+  pinDrag = null;
+});
+pinLayer.addEventListener("click", event => {
+  if (!skipPinClick && event.target.dataset.id) choose(event.target.dataset.id);
+});
+pinLayer.addEventListener("keydown", event => {
+  const directions = { ArrowLeft: [-.04, 0], ArrowRight: [.04, 0], ArrowUp: [0, -.04], ArrowDown: [0, .04] };
+  const piece = project.pieces.find(item => item.id === event.target.dataset.id);
+  if (!piece || !directions[event.key] || connecting) return;
+  event.preventDefault();
+  remember();
+  const [dx, dy] = directions[event.key];
+  piece.pinX = clamp((piece.pinX ?? .5) + dx, .025, .975);
+  piece.pinY = clamp((piece.pinY ?? 9 / cards.get(piece.id).offsetHeight) + dy, .035, .965);
+  drawThreads();
+  playBoardSound("pin");
+  save();
+});
+
+let tray = [];
+let armed = null;
+let trayDrag = null;
+const trayEl = element("desk-items");
+function drawTray() {
+  trayEl.replaceChildren();
+  for (const clue of tray) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "desk-clue";
+    card.dataset.id = clue.id;
+    card.setAttribute("aria-pressed", String(clue.id === armed));
+    card.setAttribute("aria-label", clue.text || t("截图", "Screenshot"));
+    if (clue.src) {
+      const img = document.createElement("img");
+      img.src = clue.src;
+      img.alt = "";
+      img.draggable = false;
+      card.append(img);
+    }
+    card.append(clue.text || t("截图", "Screenshot"));
+    trayEl.append(card);
+  }
+}
+
+function setTray(next) {
+  tray = next;
+  drawTray();
+  save("room-desk", tray);
+}
+
+element("tray-note").addEventListener("click", () => {
+  const text = element("tray-text").value.trim();
+  const raw = element("tray-url").value.trim();
+  const url = safeLink(raw);
+  if (raw && !url) return status(t("请输入 http 或 https 链接。", "Enter an HTTP or HTTPS link."));
+  if (!text && !url) return element("tray-text").focus();
+  if (tray.length >= maxItems) return status(t("工作桌已满。", "The worktable is full."));
+  setTray([...tray, { id: crypto.randomUUID(), type: "note", text: text || url.slice(0, 160), src: null, url }]);
+  element("tray-text").value = "";
+  element("tray-url").value = "";
+  playBoardSound("paper");
+});
+element("tray-photos").addEventListener("click", () => element("desk-files").click());
+element("desk-files").addEventListener("change", async event => {
+  const files = [...event.target.files].slice(0, maxItems - tray.length);
+  event.target.value = "";
+  const ready = [];
+  for (const file of files) {
+    try { ready.push({ id: crypto.randomUUID(), type: "photo", text: "", src: await readImage(file, false), url: null }); } catch {}
+  }
+  setTray([...tray, ...ready].slice(0, maxItems));
+  status(ready.length ? t("已放到工作桌。", "Added to the worktable.") : t("没有读到新图片。", "No new images could be read."));
+});
+
+function tack(id, clientX, clientY) {
+  const clue = tray.find(item => item.id === id);
+  if (!clue || project.pieces.length >= maxItems) return;
+  const rect = board.getBoundingClientRect();
+  if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return;
+  change(() => {
+    const piece = addPiece(clue.type, clue.text, clue.src);
+    piece.url = clue.url;
+    piece.x = clamp((clientX - rect.left) / scale - piece.width / 2, 10, W - piece.width - 10);
+    piece.y = clamp((clientY - rect.top) / scale - 9, 10, H - 105);
+  }, t("已钉上展板。", "Clue pinned to the board."));
+  armed = null;
+  setTray(tray.filter(item => item.id !== id));
+  playBoardSound("pin");
+}
+
+trayEl.addEventListener("click", event => {
+  const id = event.target.closest(".desk-clue")?.dataset.id;
+  if (!id) return;
+  armed = armed === id ? null : id;
+  drawTray();
+  trayEl.querySelector('[data-id="' + id + '"]')?.focus();
+});
+trayEl.addEventListener("pointerdown", event => {
+  const card = event.target.closest(".desk-clue");
+  if (!card || event.button !== 0) return;
+  trayDrag = { id: card.dataset.id, x: event.clientX, y: event.clientY, started: false };
+  card.setPointerCapture(event.pointerId);
+});
+trayEl.addEventListener("pointermove", event => {
+  if (!trayDrag || Math.hypot(event.clientX - trayDrag.x, event.clientY - trayDrag.y) < 5) return;
+  if (!trayDrag.started) {
+    trayDrag.started = true;
+    trayDrag.ghost = event.target.closest(".desk-clue").cloneNode(true);
+    trayDrag.ghost.classList.add("clue-ghost");
+    trayDrag.ghost.setAttribute("aria-hidden", "true");
+    document.body.append(trayDrag.ghost);
+  }
+  trayDrag.ghost.style.transform = "translate(" + (event.clientX - 30) + "px," + (event.clientY - 14) + "px)";
+});
+function finishTrayDrag(event) {
+  if (!trayDrag) return;
+  const { id, started, ghost } = trayDrag;
+  trayDrag = null;
+  ghost?.remove();
+  if (started && event.type === "pointerup") tack(id, event.clientX, event.clientY);
+}
+trayEl.addEventListener("pointerup", finishTrayDrag);
+trayEl.addEventListener("pointercancel", finishTrayDrag);
+board.addEventListener("pointerdown", event => {
+  if (!armed || event.button !== 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  tack(armed, event.clientX, event.clientY);
+}, true);
+
+element("mount-wall").addEventListener("click", async () => {
+  if (!embedded) return;
+  const button = element("mount-wall");
+  button.disabled = true;
+  try {
+    playBoardSound("pin");
+    await save();
+    const state = structuredClone(project);
+    const geometry = new Map([...cards].map(([id, card]) => [id, card.offsetHeight]));
+    const snapshot = await wallSnapshot(state, geometry, false);
+    window.parent.postMessage({ type: "evidence-board-mounted", snapshot: { preview: snapshot.preview, hits: snapshot.hits, title: state.title } }, location.origin);
+  } catch {
+    status(t("无法把线索板挂回展墙。草稿仍在此浏览器。", "Could not hang this board. Your draft is still in this browser."));
+  } finally { button.disabled = false; }
 });

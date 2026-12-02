@@ -83,6 +83,21 @@ function photo(ctx, img, x, y, w, h) {
   ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) * (portrait ? .65 : .5), sw, sh, x, y, w, h);
 }
 
+function snapshotHit(data, u, v) {
+  const x = u * 1000;
+  const y = (1 - v) * 670;
+  for (const piece of data.hits.slice().reverse()) {
+    const dx = x - piece.x - piece.width / 2;
+    const dy = y - piece.y - piece.height / 2;
+    const angle = piece.angle * Math.PI / 180;
+    if (Math.abs(Math.cos(angle) * dx + Math.sin(angle) * dy) < piece.width / 2 &&
+        Math.abs(-Math.sin(angle) * dx + Math.cos(angle) * dy) < piece.height / 2) {
+      return piece.clue || (piece.text || piece.url || piece.src ? piece : null);
+    }
+  }
+  return null;
+}
+
 async function boardArtwork(board, index, en) {
   const documentLayout = [
     [[30, 84, 366, 247], [398, 72, 360, 244], [768, 93, 330, 251], [1100, 83, 305, 244], [44, 371, 345, 204], [417, 345, 372, 205], [827, 380, 280, 185], [1116, 373, 284, 220], [51, 633, 413, 185], [494, 625, 423, 185], [962, 656, 403, 185]],
@@ -98,22 +113,8 @@ async function boardArtwork(board, index, en) {
     image.src = published.preview;
     await image.decode();
     const map = texture(SW, SH, ctx => ctx.drawImage(image, 0, 0, SW, SH));
-    return {
-      map, pins: [], paths: [],
-      editable: () => published.board,
-      hit(u, v) {
-        const x = u * 1000;
-        const y = (1 - v) * 670;
-        for (const piece of published.hits.slice().reverse()) {
-          const dx = x - piece.x - piece.width / 2;
-          const dy = y - piece.y - piece.height / 2;
-          const angle = piece.angle * Math.PI / 180;
-          if (Math.abs(Math.cos(angle) * dx + Math.sin(angle) * dy) < piece.width / 2 &&
-              Math.abs(-Math.sin(angle) * dx + Math.cos(angle) * dy) < piece.height / 2) return piece.clue;
-        }
-        return null;
-      },
-    };
+    return { map, pins: [], paths: [], extras: published.extras, placement: published,
+      editable: () => published.board, hit: (u, v) => snapshotHit(published, u, v) };
   }
   const pieces = await Promise.all(layout.map(async ([type, left, top, w, h, angle, data, ...rest]) => {
     const project = type === "photo" || type === "file" ? board.projects[data] : null;
@@ -213,7 +214,7 @@ async function boardArtwork(board, index, en) {
       lines: paths.map(line => line.map(i => "piece-" + i)),
     };
   }
-  return { map, pins: pieces.map(pin), paths, hit, editable };
+  return { map, pins: pieces.map(pin), paths, hit, editable, extras: published?.extras, placement: published };
 }
 
 function matte(color, map) {
@@ -275,29 +276,42 @@ function installRoom(scene) {
   const oak = matte("#4e3825");
   const iron = matte("#302e28");
   const platform = matte("#493e30");
-  const rear = box(room, 11.2, 5, .2, paint, 0, 2.5, -4.05);
-  const right = box(room, .2, 5, 8.1, paint, 5.5, 2.5, -.06);
-  box(room, 11.3, .28, 8.12, concrete, 0, -.14, -.02);
-  box(room, 11.16, .17, .07, oak, 0, .085, -3.91);
-  box(room, .07, .17, 8, oak, 5.36, .085, 0);
-  for (let x = -5; x < 5.5; x += 1) box(room, .012, .003, 8.02, platform, x, .001, -.02);
-  for (let z = -4; z < 4.1; z += 1) box(room, 11.16, .003, .012, platform, 0, .001, z);
+  box(room, 11.4, .28, 11.4, concrete, 0, -.14, 0);
+  for (let x = -5; x <= 5; x += 1) box(room, .012, .003, 11.2, platform, x, .001, 0);
+  for (let z = -5; z <= 5; z += 1) box(room, 11.2, .003, .012, platform, 0, .001, z);
+  const faces = [0, -Math.PI / 2, Math.PI, Math.PI / 2].map(angle => {
+    const group = new THREE.Group();
+    group.rotation.y = angle;
+    room.add(group);
+    const wall = box(group, 11.3, 4.55, .16, paint, 0, 2.275, -5.58);
+    box(group, 11.3, .16, .085, oak, 0, .08, -5.45);
+    const cutaway = new THREE.Group();
+    cutaway.rotation.y = angle;
+    room.add(cutaway);
+    box(cutaway, 11.3, .26, .16, paint, 0, .13, -5.58);
+    box(cutaway, 11.3, .045, .19, oak, 0, .27, -5.58);
+    return { group, wall, cutaway, angle, normal: vector(Math.sin(angle), 0, Math.cos(angle)) };
+  });
 
-  // A worktable and pinned papers anchor the room at floor level.
-  box(room, 2.7, .12, 1.06, oak, -3.6, .89, -2.9);
-  for (const x of [-4.78, -2.42]) for (const z of [-3.28, -2.52]) box(room, .075, .85, .075, iron, x, .43, z);
+  const desk = new THREE.Group();
+  desk.position.set(0, 0, .04);
+  room.add(desk);
+  const tabletop = box(desk, 2.65, .12, 1.46, oak, 0, .87, 0);
+  for (const x of [-1.21, 1.21]) for (const z of [-.62, .62]) box(desk, .075, .82, .075, iron, x, .41, z);
   const paper = matte("#c4b189");
-  const folder = box(room, .63, .075, .41, paper, -3.05, .98, -2.93);
-  folder.rotation.y = -.17;
-  box(room, .55, .045, .37, matte("#635843"), -3.19, 1.03, -2.9).rotation.y = .19;
-  box(room, .38, .12, .33, iron, -4.22, .98, -3.05);
-  box(room, .052, .40, .052, iron, -4.22, 1.22, -3.05).rotation.z = -.22;
-  const shade = new THREE.Mesh(new THREE.ConeGeometry(.24, .22, 20, 1, true), new THREE.MeshStandardMaterial({ color: "#695239", side: THREE.DoubleSide }));
-  shade.position.set(-4.11, 1.49, -3.05);
-  room.add(shade);
+  box(desk, .64, .027, .43, paper, -.35, .948, -.25).rotation.y = -.18;
+  box(desk, .56, .025, .38, matte("#e1d9b8"), -.51, .968, -.145).rotation.y = .16;
+  box(desk, .48, .023, .32, matte("#6e7975"), .35, .95, .31).rotation.y = -.31;
+  box(desk, .45, .023, .35, matte("#c3a364"), .64, .945, -.31).rotation.y = .16;
+  box(desk, .39, .023, .27, paper, -.67, .95, .43).rotation.y = .29;
+  box(desk, .33, .10, .27, iron, -.99, .98, -.43);
+  box(desk, .045, .36, .045, iron, -.99, 1.19, -.43).rotation.z = -.22;
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(.21, .20, 20, 1, true), new THREE.MeshStandardMaterial({ color: "#695239", side: THREE.DoubleSide }));
+  shade.position.set(-.92, 1.43, -.43);
+  desk.add(shade);
 
   const avatar = new THREE.Group();
-  avatar.position.set(-1.1, 0, 1.25);
+  avatar.position.set(-.7, 0, 2.30);
   avatar.rotation.y = -.10;
   room.add(avatar);
   const coat = matte("#252b29");
@@ -316,7 +330,7 @@ function installRoom(scene) {
     box(avatar, .16, .105, .25, iron, x, .055, -.045);
   }
 
-  return { room, rear, right, avatar };
+  return { room, faces, avatar, tabletop };
 }
 
 function spotlight(scene, x, y, z, target, color) {
@@ -330,7 +344,7 @@ function spotlight(scene, x, y, z, target, color) {
   return light;
 }
 
-export async function createRoom({ stage, boards, english, openProject, onView }) {
+export async function createRoom({ stage, boards, english, openProject, onView, onDesk, onBoard, onPlaced }) {
   const artworks = await Promise.all(boards.map((board, i) => boardArtwork(board, i, english)));
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
@@ -344,30 +358,26 @@ export async function createRoom({ stage, boards, english, openProject, onView }
   scene.background = new THREE.Color("#121817");
   scene.fog = new THREE.FogExp2("#151d1c", .030);
   scene.add(new THREE.HemisphereLight("#ccd9d3", "#544636", 1.18));
-  const roomSpacing = 15;
-  const rooms = [installRoom(scene), installRoom(scene)];
-  rooms[1].room.position.x = roomSpacing;
-  const positions = [];
-  const exhibits = [];
-  const walls = [];
-  const normals = [];
-  for (const [i, zone] of rooms.entries()) {
-    const offset = i * roomSpacing;
-    const rear = vector(-.08, 2.62, -3.89);
-    const right = vector(5.335, 2.60, -.52);
-    positions.push(rear.clone().add(vector(offset, 0, 0)), right.clone().add(vector(offset, 0, 0)));
-    exhibits.push(wallBoard(zone.room, artworks[i * 2], i * 2, rear, 0, 6.8),
-      wallBoard(zone.room, artworks[i * 2 + 1], i * 2 + 1, right, -Math.PI / 2, 6.4));
-    walls.push(zone.rear, zone.right);
-    normals.push(vector(0, 0, 1), vector(-1, 0, 0));
-    spotlight(scene, offset - 2.3, 5.6, .80, positions[i * 2], "#ffddb0");
-    spotlight(scene, offset + 1.7, 5.55, .65, positions[i * 2 + 1], "#ffdcad");
-    const tableLight = new THREE.PointLight("#ffd39b", 5, 2);
-    tableLight.position.set(offset - 4.1, 1.35, -3.05);
-    scene.add(tableLight);
+  const { faces, avatar, tabletop } = installRoom(scene);
+  const positions = faces.map(face => face.normal.clone().multiplyScalar(-5.41).add(vector(-face.normal.z * 1.08, 2.56, face.normal.x * 1.08)));
+  const exhibits = faces.map((face, i) => wallBoard(face.group, artworks[i], i, vector(-1.08, 2.56, -5.41), 0, 6.5));
+  exhibits.forEach((item, index) => {
+    item.index = index;
+    const placement = artworks[index].placement;
+    if (Number.isFinite(placement?.x)) item.group.position.x = THREE.MathUtils.clamp(placement.x, -2.17, 2.17);
+    if (Number.isFinite(placement?.y)) item.group.position.y = THREE.MathUtils.clamp(placement.y, 2.07, 2.46);
+  });
+  const mounted = new Map();
+  for (const [i, position] of positions.entries()) {
+    const light = position.clone().addScaledVector(faces[i].normal, 3.4);
+    spotlight(scene, light.x, 5.10, light.z, position, "#ffdcad");
   }
-  let roomIndex = 0;
-  const movement = new THREE.Vector2();
+  const tableLight = new THREE.PointLight("#ffd39b", 7, 2.8);
+  tableLight.position.set(-.9, 1.39, -.41);
+  scene.add(tableLight);
+  const eye = vector(0, 1.72, 0);
+  let yaw = 0;
+  let pitch = .10;
 
   const camera = new THREE.PerspectiveCamera(40, 1, .04, 75);
   const lookAt = vector(0, 1.9, -.48);
@@ -375,33 +385,32 @@ export async function createRoom({ stage, boards, english, openProject, onView }
   const wantedPos = vector(0, 0, 0);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let view = -1;
-  let overviewAngle = -.60;
+  let overviewAngle = -.71;
+  let editing = false;
   let renderId = 0;
   let fov = 40;
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  const selectable = [...exhibits.map(exhibit => exhibit.surface), ...walls];
+  const selectable = () => faces.flatMap((face, index) => face.group.visible ? [
+    face.wall, exhibits[index].surface,
+    ...[...mounted.values()].filter(item => item.index === index).map(item => item.surface),
+  ] : []);
   const canvas = renderer.domElement;
   stage.append(canvas);
 
   function cameraDestination() {
     const usable = Math.min(camera.aspect, 1.8);
     if (view < 0) {
-      const radius = usable < 1 ? 14.9 : 11.7;
-      wantedLook.set(roomIndex * roomSpacing + .10, 1.87, -.32);
-      wantedPos.copy(wantedLook).add(vector(Math.sin(overviewAngle) * radius, usable < 1 ? 7.7 : 7, Math.cos(overviewAngle) * radius));
+      const radius = usable < 1 ? 16 : 14.8;
+      wantedLook.set(0, 1.55, 0);
+      wantedPos.copy(wantedLook).add(vector(Math.sin(overviewAngle) * radius, usable < 1 ? 12 : 10.8, Math.cos(overviewAngle) * radius));
       fov = usable < 1 ? Math.min(105, THREE.MathUtils.radToDeg(2 * Math.atan(.57 / usable))) : 48;
     } else {
-      const { width, height } = exhibits[view];
-      const distance = Math.max(height * 1.24, width * .65 / Math.max(.65, usable));
-      const normal = normals[view];
-      const lateral = vector(normal.z, 0, -normal.x);
-      wantedLook.copy(positions[view]);
-      wantedLook.y = 2.49;
-      wantedLook.addScaledVector(lateral, movement.x);
-      wantedPos.copy(wantedLook).addScaledVector(normal, distance + movement.y);
-      wantedPos.y = 1.72;
-      fov = usable < 1 ? Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(.67 / usable))) : 54;
+      wantedPos.copy(eye);
+      wantedLook.copy(eye).add(vector(
+        Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch),
+      ));
+      fov = usable < 1 ? Math.min(104, THREE.MathUtils.radToDeg(2 * Math.atan(.70 / usable))) : 57;
     }
   }
 
@@ -412,6 +421,14 @@ export async function createRoom({ stage, boards, english, openProject, onView }
     camera.fov = THREE.MathUtils.lerp(camera.fov, fov, amount);
     camera.updateProjectionMatrix();
     camera.lookAt(lookAt);
+    for (const face of faces) {
+      const visible = view >= 0 || camera.position.dot(face.normal) > -5.35;
+      face.cutaway.visible = !visible;
+      if (face.group.visible !== visible) {
+        face.group.visible = visible;
+        renderer.shadowMap.needsUpdate = true;
+      }
+    }
     renderer.render(scene, camera);
     if (camera.position.distanceTo(wantedPos) + lookAt.distanceTo(wantedLook) + Math.abs(camera.fov - fov) / 10 > .012) {
       renderId = requestAnimationFrame(() => draw());
@@ -433,45 +450,115 @@ export async function createRoom({ stage, boards, english, openProject, onView }
   function goTo(next) {
     if (next === view) return;
     view = next;
-    if (view >= 0) roomIndex = Math.floor(view / 2);
-    movement.set(0, 0);
-    for (const zone of rooms) zone.avatar.visible = view < 0;
+    if (view >= 0) overviewAngle = faces[view].angle + Math.PI / 5;
+    if (view >= 0) {
+      const normal = faces[view].normal;
+      const lateral = vector(normal.z, 0, -normal.x);
+      eye.copy(positions[view]).addScaledVector(normal, camera.aspect < 1 ? 7.75 : 6.75).addScaledVector(lateral, .72);
+      eye.y = 1.72;
+      yaw = Math.atan2(-normal.x, -normal.z);
+      pitch = .10;
+    }
+    avatar.visible = view < 0;
     renderer.shadowMap.needsUpdate = true;
     cameraDestination();
     onView(view);
     schedule();
   }
 
-  function hit(event) {
+  function aim(event) {
     const rect = canvas.getBoundingClientRect();
     pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2);
     ray.setFromCamera(pointer, camera);
-    const first = ray.intersectObjects(selectable, false)[0];
+  }
+
+  function hit(event) {
+    aim(event);
+    const targets = selectable();
+    if (editing) targets.push(tabletop);
+    const first = ray.intersectObjects(targets, false)[0];
     if (!first) return null;
+    if (first.object === tabletop) return { desk: true };
+    for (const [id, item] of mounted) {
+      if (item.surface === first.object) {
+        return { index: item.index, id: item.hit?.(first.uv.x, first.uv.y), board: id };
+      }
+    }
     const surfaceIndex = exhibits.findIndex(exhibit => exhibit.surface === first.object);
-    const index = surfaceIndex >= 0 ? surfaceIndex : walls.indexOf(first.object);
-    const id = first.uv && first.object === exhibits[index].surface ? exhibits[index].hit(first.uv.x, first.uv.y) : null;
-    return { index, id };
+    const index = surfaceIndex >= 0 ? surfaceIndex : faces.findIndex(face => face.wall === first.object);
+    const id = surfaceIndex >= 0 ? exhibits[index].hit(first.uv.x, first.uv.y) : null;
+    return { index, id, board: surfaceIndex >= 0 ? "main" : null };
+  }
+
+  function relocate(event, item) {
+    aim(event);
+    const group = faces[item.index].group;
+    const normal = faces[item.index].normal;
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, normal.clone().multiplyScalar(-5.30));
+    const point = ray.ray.intersectPlane(plane, vector(0, 0, 0));
+    if (!point) return;
+    group.worldToLocal(point);
+    const horizontal = (11.2 - item.width) / 2 - .13;
+    const vertical = item.height / 2 + .09;
+    item.group.position.x = THREE.MathUtils.clamp(point.x, -horizontal, horizontal);
+    item.group.position.y = THREE.MathUtils.clamp(point.y, vertical, 4.47 - vertical);
+    schedule(true);
+  }
+
+  function mount(index, id, data = {}) {
+    const prev = mounted.get(id);
+    if (prev) return prev;
+    const map = texture(SW, SH, ctx => {
+      ctx.fillStyle = "#644c34";
+      ctx.fillRect(0, 0, SW, SH);
+      grain(ctx, SW, SH, 284, 48000);
+    });
+    const item = wallBoard(faces[index].group, { map, pins: [], paths: [] }, index, vector(data.x ?? 3.65, data.y ?? 2.75, -5.27), 0, 2.30);
+    item.index = index;
+    mounted.set(id, item);
+    if (data.preview) updateBoard(index, id, data).catch(() => {});
+    renderer.shadowMap.needsUpdate = true;
+    schedule();
+    return item;
+  }
+
+  async function updateBoard(index, id, data) {
+    if (!data.preview) return;
+    const exhibit = id === "main" ? exhibits[index] : mount(index, id);
+    const image = new Image();
+    image.src = data.preview;
+    await image.decode();
+    const map = texture(SW, SH, ctx => ctx.drawImage(image, 0, 0, SW, SH));
+    exhibit.surface.material.map.dispose();
+    exhibit.surface.material.map = map;
+    exhibit.surface.material.needsUpdate = true;
+    exhibit.group.children.slice(2).forEach(object => exhibit.group.remove(object));
+    exhibit.hit = (u, v) => snapshotHit(data, u, v);
+    if (data.board) exhibit.editable = () => data.board;
+    schedule();
   }
 
   let down;
   canvas.addEventListener("pointerdown", event => {
     if (!event.isPrimary || event.button !== 0) return;
-    down = { x: event.clientX, y: event.clientY, angle: overviewAngle, movement: movement.clone(), dragged: false };
+    const grabbed = editing ? hit(event) : null;
+    down = { grabbed, x: event.clientX, y: event.clientY, angle: overviewAngle, yaw, pitch, dragged: false };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", event => {
     if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) down.dragged = true;
-    if (down?.dragged && view < 0) {
-      overviewAngle = THREE.MathUtils.clamp(down.angle - (event.clientX - down.x) * .004, -1.20, -.24);
+    const board = down?.grabbed?.board;
+    const item = board === "main" ? exhibits[down.grabbed.index] : mounted.get(board);
+    if (down?.dragged && item) {
+      relocate(event, item);
+    } else if (down?.dragged && view < 0) {
+      overviewAngle = down.angle - (event.clientX - down.x) * .005;
       canvas.style.cursor = "grabbing";
       cameraDestination();
       schedule();
     } else if (down?.dragged) {
-      movement.set(
-        THREE.MathUtils.clamp(down.movement.x - (event.clientX - down.x) * .009, -2.85, 2.85),
-        THREE.MathUtils.clamp(down.movement.y + (event.clientY - down.y) * .008, -2.05, 1.75),
-      );
+      yaw = down.yaw - (event.clientX - down.x) * .006;
+      pitch = THREE.MathUtils.clamp(down.pitch - (event.clientY - down.y) * .005, -1.12, 1.12);
       canvas.style.cursor = "grabbing";
       cameraDestination();
       schedule();
@@ -482,24 +569,70 @@ export async function createRoom({ stage, boards, english, openProject, onView }
   });
   canvas.addEventListener("pointerup", event => {
     if (!down) return;
-    const click = !down.dragged;
+    const { grabbed, dragged } = down;
     down = null;
-    if (!click) return;
+    if (dragged) {
+      const item = grabbed?.board === "main" ? exhibits[grabbed.index] : mounted.get(grabbed?.board);
+      if (item) onPlaced?.(item.index, grabbed.board, { x: item.group.position.x, y: item.group.position.y });
+      return;
+    }
     const target = hit(event);
     if (!target) return;
-    if (view !== target.index) goTo(target.index);
-    else if (target.id) openProject(target.id);
+    if (target.desk) return onDesk?.();
+    const alreadyThere = view === target.index;
+    if (!alreadyThere) goTo(target.index);
+    if (editing && target.board) onBoard?.(target.index, target.board);
+    else if (target.id && alreadyThere) openProject(target.id);
   });
   canvas.addEventListener("pointercancel", () => { down = null; });
-  function move(direction) {
+  function walk(forward, strafe) {
     if (view < 0) return false;
-    const delta = { left: [-.32, 0], right: [.32, 0], forward: [0, -.29], back: [0, .29] }[direction];
-    movement.set(THREE.MathUtils.clamp(movement.x + delta[0], -2.85, 2.85),
-      THREE.MathUtils.clamp(movement.y + delta[1], -2.05, 1.75));
+    const nextX = THREE.MathUtils.clamp(eye.x + Math.sin(yaw) * forward - Math.cos(yaw) * strafe, -5.08, 5.08);
+    const nextZ = THREE.MathUtils.clamp(eye.z + Math.cos(yaw) * forward + Math.sin(yaw) * strafe, -5.08, 5.08);
+    if (Math.abs(nextX) > 1.42 || Math.abs(nextZ - .04) > .87 || (Math.abs(eye.x) <= 1.42 && Math.abs(eye.z - .04) <= .87)) eye.set(nextX, eye.y, nextZ);
     cameraDestination();
     schedule();
     return true;
   }
+
+  function move(direction) {
+    const [forward, strafe] = { forward: [.33, 0], back: [-.33, 0], left: [0, -.33], right: [0, .33] }[direction];
+    return walk(forward, strafe);
+  }
+
+  canvas.addEventListener("wheel", event => {
+    if (view < 0) {
+      if (event.deltaY < 0 && !editing) {
+        goTo(faces.reduce((best, face, i) => camera.position.dot(face.normal) > camera.position.dot(faces[best].normal) ? i : best, 0));
+        event.preventDefault();
+      }
+      return;
+    }
+    event.preventDefault();
+    const amount = THREE.MathUtils.clamp(event.deltaY * (event.deltaMode === 0 ? .005 : .12), -.55, .55);
+    walk(-amount, 0);
+  }, { passive: false });
+  const publicExtras = {};
+  artworks.forEach((art, index) => {
+    for (const [id, data] of Object.entries(art.extras || {})) {
+      if (!/^[a-f0-9-]{36}$/i.test(id)) continue;
+      const position = { ...data, index };
+      publicExtras[id] = position;
+      mount(index, id, position);
+    }
+  });
   onView(view);
-  return { goTo, move, editable: index => exhibits[index].editable() };
+  return {
+    goTo, move, mount, updateBoard, publicExtras,
+    setEditing(value) { editing = value; },
+    editable: index => exhibits[index].editable(),
+    position(index, id, data) {
+      const item = id === "main" ? exhibits[index] : mount(index, id);
+      const horizontal = (11.2 - item.width) / 2 - .13;
+      const vertical = item.height / 2 + .09;
+      if (Number.isFinite(data.x)) item.group.position.x = THREE.MathUtils.clamp(data.x, -horizontal, horizontal);
+      if (Number.isFinite(data.y)) item.group.position.y = THREE.MathUtils.clamp(data.y, vertical, 4.47 - vertical);
+      schedule();
+    },
+  };
 }

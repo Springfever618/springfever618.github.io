@@ -216,3 +216,36 @@ body:has(.threshold[open]), body:has(.project[open]) { overflow: hidden; }
   .room-nav div { gap: 7px; }
   #sound { min-width: 16px; }
 }
+
+#edit-mode[aria-pressed="true"] { color: #f7ca81; }
+#room-editor {
+  width: min(1250px, calc(100% - 24px));
+  height: min(850px, calc(100dvh - 24px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid #b2935c;
+  background: #201c16;
+  color: #ecdfc7;
+}
+#room-editor[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+#room-editor::backdrop { background: #10110f85; }
+#room-editor > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: #2a231a; }
+#room-editor h2 { font: bold 18px Georgia, "Songti SC", serif; margin: 0; }
+#room-editor button { border: 1px solid #9e8050; background: #382b1d; padding: 6px 10px; }
+#editor-frame { width: 100%; height: 100%; border: 0; display: block; }
+body:has(#room-editor[open]) { overflow: hidden; }
+.threshold {
+  inset: 0;
+  width: min(695px, calc(100% - 30px));
+  height: auto;
+  max-height: calc(100dvh - 30px);
+  margin: auto;
+  padding: clamp(18px, 4vw, 42px);
+  border: 1px solid #8b7b64;
+  background: #262b29f0;
+}
+.threshold::backdrop { background: #17202089; backdrop-filter: blur(4px); }
+.threshold .mist { position: absolute; }
+.threshold h1 { font-size: clamp(30px, 5vw, 52px); }
+#board-target { max-width: 155px; color: #efe1c3; background: #24231b; border: 1px solid #a38d63; padding: 4px; font: inherit; font-size: 12px; }

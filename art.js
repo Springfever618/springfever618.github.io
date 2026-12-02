@@ -1,4 +1,4 @@
-import { roomAudio } from "./art-audio.js";
+import { playBoardSound, soundEnabled, toggleSound } from "./diy/board-sound.js";
 
 const english = new URLSearchParams(location.search).get("lang") === "en";
 const site = english ? "en.html" : "index.html";
@@ -14,7 +14,10 @@ const labels = {
   "material-wall": localize("材料与影像墙", "Materials wall"),
   "research-wall": localize("研究与论文墙", "Research wall"),
   "design-wall": localize("产品与华为墙", "Product and Huawei wall"),
-  "edit-wall": localize("编辑这面墙", "Edit this wall"),
+  "edit-mode": localize("编辑房间", "Edit room"),
+  "edit-wall": localize("工作桌", "Worktable"),
+  "new-board": localize("＋ 新增线索板", "+ Add board"),
+  "close-editor": localize("回房间", "Back to room"),
   "index-label": localize("作品目录", "Project index"),
 };
 document.documentElement.lang = localize("zh-CN", "en");
@@ -28,41 +31,26 @@ language.href = localize("?lang=en#room", "art.html#room");
 document.querySelector("#close").setAttribute("aria-label", localize("关闭作品", "Close project"));
 
 const intro = document.querySelector(".threshold");
-const room = document.querySelector("#room");
 const enter = document.querySelector("#enter");
 const soundButton = document.querySelector("#sound");
-const audio = roomAudio();
-soundButton.hidden = !audio.supported;
 soundButton.setAttribute("aria-label", localize("音效", "Sound effects"));
 function renderSound() {
-  soundButton.setAttribute("aria-pressed", String(audio.enabled));
-  soundButton.title = audio.enabled ? localize("静音", "Mute") : localize("开启音效", "Enable sound");
+  const enabled = soundEnabled();
+  soundButton.setAttribute("aria-pressed", String(enabled));
+  soundButton.title = enabled ? localize("静音", "Mute") : localize("开启音效", "Enable sound");
 }
-soundButton.addEventListener("click", () => { audio.toggle(); renderSound(); });
+soundButton.addEventListener("click", () => { toggleSound(); renderSound(); });
 renderSound();
-function playSound(kind) {
-  audio.play(kind);
-  renderSound();
-}
-
-function revealRoom() {
-  intro.close();
-  intro.classList.remove("leaving");
-  room.inert = false;
-  document.querySelector("#wall-title").focus();
-}
 
 enter.addEventListener("click", () => {
-  playSound("enter");
-  intro.classList.add("leaving");
-  intro.addEventListener("animationend", revealRoom, { once: true });
+  intro.close();
+  document.querySelector("#wall-title").focus();
 });
 document.querySelector("#replay").addEventListener("click", () => {
-  intro.show();
-  room.inert = true;
+  intro.showModal();
   enter.focus();
 });
-if (location.hash === "#room") revealRoom();
+
 
 const boards = [
   {
@@ -147,7 +135,7 @@ async function showProject(id, title) {
   activeProject = request;
   projectContent.replaceChildren(projectHeading(title));
   dialog.showModal();
-  playSound("paper");
+  playBoardSound("paper");
   dialog.scrollTop = 0;
   try {
     const page = await contentFromPortfolio();
@@ -274,56 +262,194 @@ const stage = document.querySelector("#scene-stage");
 const controls = document.querySelector("#view-controls");
 const buttons = [...controls.querySelectorAll("button[aria-pressed]")];
 const moves = document.querySelector("#move-controls");
-let lastView;
+const editMode = document.querySelector("#edit-mode");
+const desk = document.querySelector("#edit-wall");
+const boardTarget = document.querySelector("#board-target");
+boardTarget.setAttribute("aria-label", localize("选择要整理的线索板", "Choose a board to edit"));
+const addBoard = document.querySelector("#new-board");
+const editor = document.querySelector("#room-editor");
+const frame = document.querySelector("#editor-frame");
+const editorTitle = document.querySelector("#room-editor-title");
 const hint = document.querySelector("#wall-hint");
+const localKey = "evidence-room-placement-" + (english ? "en" : "zh");
+let placements = {};
+try { placements = JSON.parse(localStorage.getItem(localKey)) || {}; } catch {}
+let active = null;
+let boardChoice = "main";
+let lastView = -1;
+let editing = false;
+let roomView;
 
-import("./art-room.js?v=4").then(({ createRoom }) => createRoom({
+function remember(id, data) {
+  placements[id] = { ...placements[id], ...data };
+  try { localStorage.setItem(localKey, JSON.stringify(placements)); } catch {
+    hint.textContent = localize("浏览器存储已满，本次调整只保留在当前页面。", "Browser storage is full. This change stays in the current view.");
+  }
+}
+
+function showControls() {
+  boardTarget.hidden = !editing || lastView < 0;
+  if (!boardTarget.hidden) {
+    const slots = [["main", localize("主线索板", "Main board")]];
+    for (const [id, item] of Object.entries(placements)) {
+      if (item.index === lastView && item.x !== undefined && !id.startsWith("main-")) slots.push([id, item.title || localize("新增线索板 " + slots.length, "Added board " + slots.length)]);
+    }
+    boardTarget.replaceChildren(...slots.map(([id, name]) => new Option(name, id)));
+    boardChoice = slots.some(([id]) => id === boardChoice) ? boardChoice : "main";
+    boardTarget.value = boardChoice;
+  }
+  moves.hidden = lastView < 0 || editing;
+  desk.hidden = !editing;
+  addBoard.hidden = !editing || lastView < 0;
+  hint.textContent = editing
+    ? localize("点工作桌加材料，点板编辑。拖动展板调整位置。", "Add material at the worktable, select a board to edit, or drag a board to move it.")
+    : lastView < 0
+      ? localize("拖动环看同一间房，点墙走近。", "Drag to look around the room. Select a wall to approach it.")
+      : localize("按住左键转视角，滚轮前后走，WASD 或方向键移动。", "Hold and drag to look. Scroll, use WASD, or use the arrow keys to move.");
+}
+
+function openEditor(index, id = "main") {
+  boardChoice = id;
+  showControls();
+  const board = boards[index];
+  const position = placements[id === "main" ? "main-" + index : id] || {};
+  try {
+    const seed = id === "main" ? roomView.editable(index) : position.board || { version: 1, title: localize("新线索板", "New board"), background: null, pieces: [], lines: [] };
+    sessionStorage.setItem("evidence-wall-seed", JSON.stringify({ key: board.key, seed, id, x: position.x, y: position.y }));
+    active = { index, id };
+    editorTitle.textContent = board.title + (id === "main" ? "" : localize(" · 新线索板", " · Added board"));
+    frame.src = "diy/?embed=1&wall=" + board.key + "&board=" + id + (english ? "&lang=en" : "");
+    editor.showModal();
+  } catch {
+    hint.textContent = localize("无法打开工作桌。请检查此浏览器的站点存储设置。", "Could not open the worktable. Check this browser’s site storage settings.");
+  }
+}
+editor.addEventListener("close", () => {
+  active = null;
+  frame.removeAttribute("src");
+  editMode.focus();
+});
+window.addEventListener("message", event => {
+  if (event.origin !== location.origin || event.source !== frame.contentWindow || !active ||
+      event.data?.type !== "evidence-board-mounted") return;
+  const { index, id } = active;
+  const data = event.data.snapshot;
+  if (!data?.preview?.startsWith("data:image/jpeg;base64,") || !Array.isArray(data.hits)) return;
+  const key = id === "main" ? "main-" + index : id;
+  remember(key, { index, preview: data.preview, hits: data.hits, title: data.title });
+  roomView.updateBoard(index, id, data).catch(() => {});
+  editor.close();
+});
+
+import("./art-room.js?v=7").then(({ createRoom }) => createRoom({
   stage, boards, english,
   openProject(id) {
+    if (typeof id === "object") {
+      const title = projectHeading(id.text || localize("新线索", "Added clue"));
+      const content = [title];
+      if (id.url && /^https?:\/\//.test(id.url)) {
+        const link = document.createElement("a");
+        link.href = id.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = localize("打开作品或论文链接 ↗", "Open project or publication ↗");
+        content.push(link);
+      }
+      if (id.src?.startsWith("data:image/jpeg;base64,")) {
+        const photo = document.createElement("img");
+        photo.src = id.src;
+        photo.alt = "";
+        photo.draggable = false;
+        photo.style.maxWidth = "100%";
+        content.push(photo);
+      }
+      projectContent.replaceChildren(...content);
+      dialog.showModal();
+      playBoardSound("paper");
+      return;
+    }
     const project = boards.flatMap(board => board.projects).find(([key]) => key === id);
     if (project) showProject(id, project[2]);
   },
-  onView(view) {
-    if (lastView !== undefined && lastView !== view) playSound("walk");
-    lastView = view;
-    moves.hidden = view < 0;
-    document.querySelector("#edit-wall").hidden = view < 0;
-    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === view + 1)));
-    hint.textContent = view < 0
-      ? localize("第三人称 · 点墙走近，拖动环看。", "Third person · Select a wall or drag to look around.")
-      : localize("第一人称 · 拖动或用方向键移动，点照片查看作品。", "First person · Drag or use the arrow keys to move. Select a photo to open it.");
+  onDesk() {
+    if (lastView < 0) roomView.goTo(0);
+    openEditor(lastView, boardChoice);
   },
-})).then(roomView => {
+  onBoard: openEditor,
+  onPlaced(index, id, point) {
+    if (!id) return;
+    remember(id === "main" ? "main-" + index : id, { index, ...point });
+    playBoardSound("pin");
+  },
+  onView(view) {
+    if (lastView !== view) boardChoice = "main";
+    lastView = view;
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === view + 1)));
+    showControls();
+  },
+})).then(view => {
+  roomView = view;
   stage.closest(".room").classList.add("room-3d");
   controls.hidden = false;
+  for (const [id, data] of Object.entries(roomView.publicExtras)) {
+    placements[id] = { ...data, ...placements[id] };
+  }
+  for (const [id, data] of Object.entries(placements)) {
+    if (!boards[data.index]) continue;
+    if (id.startsWith("main-")) {
+      roomView.position(data.index, "main", data);
+      if (data.preview) roomView.updateBoard(data.index, "main", data).catch(() => {});
+    }
+    else {
+      roomView.mount(data.index, id, data);
+      roomView.position(data.index, id, data);
+      if (data.preview) roomView.updateBoard(data.index, id, data).catch(() => {});
+    }
+  }
+  editMode.addEventListener("click", () => {
+    editing = !editing;
+    editMode.setAttribute("aria-pressed", String(editing));
+    editMode.textContent = editing ? localize("完成编辑", "Finish editing") : labels["edit-mode"];
+    roomView.setEditing(editing);
+    showControls();
+  });
   buttons.forEach((button, i) => button.addEventListener("click", () => roomView.goTo(i - 1)));
+  boardTarget.addEventListener("change", () => { boardChoice = boardTarget.value; });
+  desk.addEventListener("click", () => {
+    if (lastView < 0) roomView.goTo(0);
+    openEditor(lastView, boardChoice);
+  });
+  addBoard.addEventListener("click", () => {
+    if (lastView < 0) return;
+    const siblings = Object.entries(placements).filter(([id, item]) => !id.startsWith("main-") && item.index === lastView && item.x !== undefined);
+    if (siblings.length >= 5) {
+      hint.textContent = localize("这一面墙的新增线索板已满。", "This wall has reached the limit for added boards.");
+      return;
+    }
+    const id = crypto.randomUUID();
+    const position = { index: lastView, x: 3.64 - Math.floor(siblings.length / 2) * .62, y: siblings.length % 2 ? 1.25 : 3.04 };
+    roomView.mount(lastView, id, position);
+    remember(id, position);
+    boardChoice = id;
+    showControls();
+    playBoardSound("pin");
+  });
   const directions = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "forward", ArrowDown: "back", a: "left", d: "right", w: "forward", s: "back" };
-  const labels = { left: "Move left", right: "Move right", forward: "Move forward", back: "Move back" };
+  const moveLabels = { left: "Move left", right: "Move right", forward: "Move forward", back: "Move back" };
   for (const button of moves.querySelectorAll("button")) {
-    if (english) button.setAttribute("aria-label", labels[button.dataset.move]);
-    button.addEventListener("click", () => { if (roomView.move(button.dataset.move)) playSound("walk"); });
+    if (english) button.setAttribute("aria-label", moveLabels[button.dataset.move]);
+    button.addEventListener("click", () => roomView.move(button.dataset.move));
   }
   document.addEventListener("keydown", event => {
-    if (event.defaultPrevented || dialog.open || intro.open || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
+    if (event.defaultPrevented || dialog.open || intro.open || editor.open || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
     if (event.key === "Escape") roomView.goTo(-1);
-    if (directions[event.key] && roomView.move(directions[event.key])) {
-      event.preventDefault();
-      if (!event.repeat) playSound("walk");
-    }
-  });
-  document.querySelector("#edit-wall").addEventListener("click", async () => {
-    const board = boards[lastView];
-    if (!board) return;
-    try {
-      const seed = roomView.editable(lastView);
-      sessionStorage.setItem("evidence-wall-seed", JSON.stringify({ key: board.key, seed }));
-      location.href = "diy/?wall=" + board.key + (english ? "&lang=en" : "");
-    } catch {
-      hint.textContent = localize("无法打开编辑器。可从 DIY 入口新建线索板。", "Could not open this wall for editing. You can still start a board in DIY.");
-    }
+    const direction = directions[event.key] || directions[event.key.toLowerCase()];
+    if (direction && roomView.move(direction)) event.preventDefault();
   });
 }).catch(error => {
   console.warn("Art room WebGL unavailable", error);
+  editMode.hidden = true;
+  document.querySelector("#diy-entry").hidden = false;
   hint.textContent = localize("点开照片查看作品。", "Select a photograph to view the work.");
   document.querySelector("#project-index").open = true;
 });

@@ -6,7 +6,7 @@
 
 ## 复用
 
-下载 ZIP 解压，或将本目录的 `index.html`、`diy.css` 和 `diy.js` 放在同一个目录，通过 GitHub Pages 或其他静态站点发布。无需构建、账号或服务器数据库。正式访问使用 HTTPS。本地可以运行 `python3 -m http.server` 后从浏览器打开对应目录。
+下载 ZIP 解压，或将本目录的 `index.html`、`diy.css`、`diy.js` 和 `board-sound.js` 放在同一个目录，通过 GitHub Pages 或其他静态站点发布。无需构建、账号或服务器数据库。正式访问使用 HTTPS。本地可以运行 `python3 -m http.server` 后从浏览器打开对应目录。
 
 更换页头署名和导航时，同时修改 `index.html` 与 `diy.js` 顶部的语言文本和链接。此目录的编辑器代码使用 MIT 许可。
 
@@ -14,8 +14,10 @@
 
 ## Reuse
 
-Copy `index.html`, `diy.css` and `diy.js` into a single directory and serve them over HTTPS with GitHub Pages or any static host. No build, account or server-side storage is required. For local preview, run `python3 -m http.server` and open the directory in your browser.
+Copy `index.html`, `diy.css`, `diy.js` and `board-sound.js` into a single directory and serve them over HTTPS with GitHub Pages or any static host. No build, account or server-side storage is required. For local preview, run `python3 -m http.server` and open the directory in your browser.
 
 The editor code in this directory is MIT licensed. Images stay in the browser’s IndexedDB draft. An exported JSON archive contains the backdrop, photos, notes, placement and threads, and can be reopened in another copy of the editor. Use encrypted export (.eboard) for password-protected sharing. Browser drafts are stored locally.
 
 The portfolio uses an additional GitHub-authenticated wall publishing control. The standalone ZIP supports local editing and archives without access to the portfolio repository.
+
+编辑时可以拖动纸张和图钉，调整纸张层级，再用红线连接任意两颗图钉。展墙版还可以先在工作桌放截图和作品链接，选好墙与板后再把材料钉上去。

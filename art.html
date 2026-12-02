@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>线索室 · Chen Yue / The Evidence Room</title>
-<link rel="stylesheet" href="art.css?v=4">
-<script src="art.js?v=4" type="module"></script>
+<link rel="stylesheet" href="art.css?v=5">
+<script src="art.js?v=6" type="module"></script>
 </head>
 <body>
-<dialog class="threshold" lang="zh-CN" aria-labelledby="intro-title" open>
+<dialog class="threshold" lang="zh-CN" aria-labelledby="intro-title">
   <div class="mist" aria-hidden="true"></div>
   <div class="threshold-content">
     <h1 id="intro-title">探案第一现场 <span lang="en">The Evidence Room</span></h1>
@@ -18,11 +18,12 @@
   </div>
 </dialog>
 
-<div id="room" inert>
+<div id="room">
   <header class="room-nav">
     <a id="standard" href="index.html#exhibition">← 返回常规版</a>
     <div>
-      <a id="diy-entry" href="diy/">DIY 线索板</a>
+      <button id="edit-mode" type="button" aria-pressed="false">编辑房间</button>
+      <a id="diy-entry" href="diy/" hidden>DIY 线索板</a>
       <button type="button" id="replay">重看开场</button>
       <button id="sound" type="button" aria-label="音效" aria-pressed="false">♪</button>
       <a id="language" href="?lang=en" lang="en">EN</a>
@@ -41,7 +42,9 @@
       <button type="button" id="material-wall" aria-pressed="false">材料与影像墙</button>
       <button type="button" id="research-wall" aria-pressed="false">研究与论文墙</button>
       <button type="button" id="design-wall" aria-pressed="false">产品与华为墙</button>
-      <button type="button" id="edit-wall" hidden>编辑这面墙</button>
+      <select id="board-target" aria-label="选择要整理的线索板" hidden></select>
+      <button type="button" id="edit-wall" hidden>工作桌</button>
+      <button type="button" id="new-board" hidden>＋ 新增线索板</button>
     </div>
     <div id="move-controls" hidden>
       <button type="button" data-move="left" aria-label="向左移动">←</button>
@@ -60,6 +63,13 @@
 <dialog id="project" class="project" aria-labelledby="project-title">
   <form method="dialog"><button id="close" aria-label="关闭作品" autofocus>×</button></form>
   <div id="project-content"></div>
+</dialog>
+<dialog id="room-editor" aria-labelledby="room-editor-title">
+  <header>
+    <h2 id="room-editor-title">工作桌</h2>
+    <form method="dialog"><button id="close-editor" type="submit">回房间</button></form>
+  </header>
+  <iframe id="editor-frame" title="房间内线索板编辑器"></iframe>
 </dialog>
 </body>
 </html>
