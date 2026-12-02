@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>线索室 · Chen Yue / The Evidence Room</title>
-<link rel="stylesheet" href="art.css">
-<script src="art.js" defer></script>
+<link rel="stylesheet" href="art.css?v=2">
+<script src="art.js?v=2" defer></script>
 </head>
 <body>
 <dialog class="threshold" lang="zh-CN" aria-labelledby="intro-title" open>
@@ -22,16 +22,28 @@
   <header class="room-nav">
     <a id="standard" href="index.html#exhibition">← 返回常规版</a>
     <div>
+      <a id="diy-entry" href="diy/">DIY 线索板</a>
       <button type="button" id="replay">重看开场</button>
       <a id="language" href="?lang=en" lang="en">EN</a>
     </div>
   </header>
   <main class="room">
+    <div id="scene-stage" aria-hidden="true"></div>
+    <div class="room-panel">
     <div class="wall-heading">
       <h2 id="wall-title" tabindex="-1">艺术线索墙</h2>
       <p id="wall-hint">点开照片查看作品。红线连接同一场展览里的三件装置。</p>
     </div>
-    <div class="walls" id="walls"></div>
+    <div id="view-controls" hidden>
+      <button type="button" id="overview" aria-pressed="true">第三人称</button>
+      <button type="button" id="montage-wall" aria-pressed="false">蒙太奇墙</button>
+      <button type="button" id="material-wall" aria-pressed="false">材料与影像墙</button>
+    </div>
+    <details id="project-index">
+      <summary id="index-label">作品目录</summary>
+      <div class="walls" id="walls"></div>
+    </details>
+    </div>
   </main>
 </div>
 

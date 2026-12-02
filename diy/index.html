@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人 DIY 线索板 · 陈悦</title>
+<link rel="stylesheet" href="diy.css">
+<script src="diy.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <a id="back" href="../art.html#room">← 艺术线索室</a>
+  <nav aria-label="语言和源代码">
+    <a id="source" href="https://github.com/Springfever618/springfever618.github.io/tree/main/diy">GitHub 源码</a>
+    <a id="lang" href="?lang=en" lang="en">EN</a>
+  </nav>
+</header>
+<main>
+  <header class="heading">
+    <h1 id="heading">个人 DIY 线索板</h1>
+    <p id="credit">陈悦发起 · 给自己的线索做一面墙。</p>
+  </header>
+  <div class="studio">
+    <aside class="tools">
+      <label id="title-label" for="board-title">板名</label>
+      <input id="board-title" maxlength="70" autocomplete="off">
+      <div class="tool-group" id="make-tools">
+        <button id="place-photos" type="button">上传照片</button>
+        <button id="place-background" type="button">上传底板</button>
+        <button id="add-note" type="button">＋ 加便签</button>
+        <button id="connect" type="button" aria-pressed="false">用红线连接</button>
+      </div>
+      <fieldset id="selection" disabled>
+        <legend id="selection-label">选中材料</legend>
+        <label id="caption-label" for="caption">文字</label>
+        <textarea id="caption" rows="2" maxlength="160"></textarea>
+        <label id="size-label" for="size">大小</label>
+        <input id="size" type="range" min="70" max="370" step="1">
+        <label id="angle-label" for="angle">角度</label>
+        <input id="angle" type="range" min="-35" max="35" step="1">
+        <div class="tool-group">
+          <button id="front" type="button">移到上层</button>
+          <button id="remove" type="button">删除材料</button>
+        </div>
+      </fieldset>
+      <div class="tool-group files">
+        <button id="export" type="button">导出存档</button>
+        <button id="import" type="button">打开存档</button>
+        <button id="clear-background" type="button">撤下底板</button>
+        <button id="undo" type="button" disabled>撤销</button>
+      </div>
+      <a id="framework" href="README.md">复用说明</a>
+      <a id="kit" href="evidence-board-kit.zip" download>下载框架 ZIP</a>
+      <p id="status" role="status" aria-live="polite"></p>
+      <input hidden id="photos" type="file" accept="image/*" multiple>
+      <input hidden id="background" type="file" accept="image/*">
+      <input hidden id="archive" type="file" accept=".json,application/json">
+    </aside>
+    <div class="workspace">
+      <p id="hint">拖动照片或便签来拼贴。连接模式下，依次点两件材料。点红线可撤下。</p>
+      <div id="viewport">
+        <div id="board" tabindex="0" aria-label="编辑线索板">
+          <div id="items"></div>
+          <div id="threads"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

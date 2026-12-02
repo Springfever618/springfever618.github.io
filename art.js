@@ -3,13 +3,19 @@ const site = english ? "en.html" : "index.html";
 const localize = (zh, en) => english ? en : zh;
 const labels = {
   "wall-title": localize("艺术线索墙", "The Art Wall"),
-  "wall-hint": localize("点开照片查看作品。红线连接同一场展览里的三件装置。", "Open a photograph to view the work. Red thread connects three installations from the same exhibition."),
+  "wall-hint": localize("点墙走近，点照片打开作品。", "Select a wall to approach it, then select a photograph."),
   standard: localize("← 返回常规版", "← Return to portfolio"),
+  "diy-entry": localize("DIY 线索板", "DIY Evidence Board"),
   replay: localize("重看开场", "Replay introduction"),
+  overview: localize("第三人称", "Third person"),
+  "montage-wall": localize("蒙太奇墙", "Montage wall"),
+  "material-wall": localize("材料与影像墙", "Materials wall"),
+  "index-label": localize("作品目录", "Project index"),
 };
 document.documentElement.lang = localize("zh-CN", "en");
 for (const [id, label] of Object.entries(labels)) document.getElementById(id).textContent = label;
 document.querySelector("#standard").href = site + "#exhibition";
+if (english) document.querySelector("#diy-entry").href = "diy/?lang=en";
 const language = document.querySelector("#language");
 language.textContent = localize("EN", "中文");
 language.lang = localize("en", "zh-CN");
@@ -196,3 +202,33 @@ for (const board of boards) {
   document.querySelector("#walls").append(frame);
   if (board.connected) attachThreads(evidence, pins);
 }
+
+const stage = document.querySelector("#scene-stage");
+const controls = document.querySelector("#view-controls");
+const buttons = [...controls.querySelectorAll("button")];
+const hint = document.querySelector("#wall-hint");
+
+import("./art-room.js?v=2").then(({ createRoom }) => createRoom({
+  stage, boards, english,
+  openProject(id) {
+    const project = boards.flatMap(board => board.projects).find(([key]) => key === id);
+    if (project) showProject(id, project[2]);
+  },
+  onView(view) {
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === view + 1)));
+    hint.textContent = view < 0
+      ? localize("第三人称 · 点墙走近，拖动环看。", "Third person · Select a wall or drag to look around.")
+      : localize("第一人称 · 点照片打开作品，Esc 退回全室。", "First person · Select a photograph. Esc returns to the room.");
+  },
+})).then(roomView => {
+  stage.closest(".room").classList.add("room-3d");
+  controls.hidden = false;
+  buttons.forEach((button, i) => button.addEventListener("click", () => roomView.goTo(i - 1)));
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !event.defaultPrevented && !dialog.open && !intro.open) roomView.goTo(-1);
+  });
+}).catch(error => {
+  console.warn("Art room WebGL unavailable", error);
+  hint.textContent = localize("点开照片查看作品。", "Select a photograph to view the work.");
+  document.querySelector("#project-index").open = true;
+});
