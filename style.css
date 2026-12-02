@@ -140,6 +140,16 @@ figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: 
 .work-imgs.fill img { aspect-ratio: var(--ar, 1 / 1); object-fit: cover; background: none; }
 .work.stack { grid-template-columns: 1fr; }
 .work-text p { margin: 0 0 10px; }
+
+.work-kuleshov { gap: 16px; }
+.work-kuleshov .work-text { max-width: 46em; }
+.work-kuleshov .work-text p:last-child { margin-bottom: 0; }
+.kuleshov-gallery { display: grid; gap: 16px; min-width: 0; }
+.work-kuleshov:not(.stack) .kuleshov-gallery { order: -1; }
+.kuleshov-gallery .work-imgs { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.kuleshov-photos > img { aspect-ratio: 4 / 3; object-fit: cover; }
+.kuleshov-photos > img[src$="kuleshov-visitor-portrait.jpg"] { object-position: center 70%; }
+.kuleshov-stills > img { aspect-ratio: 16 / 9; }
 .pub-note { margin: -4px 0 8px; font-size: 14px; }
 .pubs strong { font-weight: 600; }
 .contact-line { font-size: 17px; }
