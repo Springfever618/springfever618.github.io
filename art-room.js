@@ -509,10 +509,10 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
     if (view >= 0) {
       const normal = faces[view].normal;
       const lateral = vector(normal.z, 0, -normal.x);
-      eye.copy(positions[view]).addScaledVector(normal, camera.aspect < 1 ? 7.75 : 6.75).addScaledVector(lateral, .72);
+      eye.copy(positions[view]).addScaledVector(normal, camera.aspect < 1 ? 7.75 : 4.6).addScaledVector(lateral, camera.aspect < 1 ? .72 : 0);
       eye.y = 1.72;
       yaw = Math.atan2(-normal.x, -normal.z);
-      pitch = .10;
+      pitch = camera.aspect < 1 ? .10 : .17;
     }
     avatar.visible = view < 0;
     renderer.shadowMap.needsUpdate = true;

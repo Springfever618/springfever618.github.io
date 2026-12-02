@@ -267,3 +267,9 @@ body:has(#room-editor[open]) { overflow: hidden; }
 @media (max-width: 680px) {
   #view-controls button { padding: 5px 6px; }
 }
+
+#look-closer { pointer-events: auto; display: inline-block; margin-top: 10px; padding: 8px 14px; border: 1px solid #c9a86a; color: #f1dfb6; text-decoration: none; font-size: 14px; letter-spacing: .06em; background: rgba(20, 15, 10, .6); }
+#look-closer span { font: 11px/1 ui-monospace, monospace; letter-spacing: .2em; margin-left: 4px; color: #c9a86a; }
+#look-closer:hover, #look-closer:focus-visible { background: #c9a86a; color: #1a130c; }
+#look-closer:hover span, #look-closer:focus-visible span { color: #1a130c; }
+#look-closer[hidden] { display: none; }

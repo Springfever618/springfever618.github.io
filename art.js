@@ -322,6 +322,9 @@ function showControls() {
     boardTarget.value = boardChoice;
   }
   moves.hidden = lastView < 0 || editing;
+  const closer = document.querySelector("#look-closer");
+  closer.hidden = lastView < 0 || editing || !boards[lastView];
+  if (!closer.hidden) closer.href = "wall.html?w=" + boards[lastView].key + (english ? "&lang=en" : "");
   desk.hidden = !editing;
   addBoard.hidden = !editing || lastView < 0;
   hint.textContent = editing
@@ -399,7 +402,7 @@ carriedClue.className = "carried-clue";
 carriedClue.hidden = true;
 carriedClue.setAttribute("aria-hidden", "true");
 document.body.append(carriedClue);
-import("./art-room.js?v=9").then(({ createRoom }) => createRoom({
+import("./art-room.js?v=11").then(({ createRoom }) => createRoom({
   stage, boards, english,
   openProject(id) {
     if (typeof id === "object") {
