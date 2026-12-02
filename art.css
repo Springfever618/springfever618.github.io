@@ -156,10 +156,11 @@ body:has(.threshold[open]), body:has(.project[open]) { overflow: hidden; }
 }
 .clue.ai-art { align-self: center; padding: 12px; background: #dfc794; }
 
+#room:has(.room-3d) { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
 .room-3d {
   position: relative;
   display: grid;
-  min-height: max(530px, calc(100dvh - 54px));
+  min-height: 450px;
   grid-template-rows: 1fr;
   padding: 0;
   background: #111513;
@@ -200,5 +201,8 @@ body:has(.threshold[open]), body:has(.project[open]) { overflow: hidden; }
 .room-3d #project-index .thread, .room-3d #project-index .pin { display: none; }
 .room-3d summary { width: max-content; cursor: pointer; }
 @media (max-width: 680px) {
+  .room-nav { font-size: 12px; gap: 8px; padding: 12px; }
+  .room-nav div { gap: 10px; }
+  .room-nav a, .room-nav button { white-space: nowrap; }
   .room-3d .room-panel { grid-template-columns: 1fr; gap: 8px; }
 }

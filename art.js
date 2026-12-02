@@ -4,9 +4,9 @@ const localize = (zh, en) => english ? en : zh;
 const labels = {
   "wall-title": localize("艺术线索墙", "The Art Wall"),
   "wall-hint": localize("点墙走近，点照片打开作品。", "Select a wall to approach it, then select a photograph."),
-  standard: localize("← 返回常规版", "← Return to portfolio"),
-  "diy-entry": localize("DIY 线索板", "DIY Evidence Board"),
-  replay: localize("重看开场", "Replay introduction"),
+  standard: localize("← 返回常规版", "← Portfolio"),
+  "diy-entry": localize("DIY 线索板", "DIY Board"),
+  replay: localize("重看开场", "Replay intro"),
   overview: localize("第三人称", "Third person"),
   "montage-wall": localize("蒙太奇墙", "Montage wall"),
   "material-wall": localize("材料与影像墙", "Materials wall"),
