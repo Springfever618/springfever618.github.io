@@ -341,7 +341,7 @@ function showControls() {
     ? localize("点桌子加线索，拖桌上的纸到展板。点板可编辑。", "Add clues at the table, drag them onto a board, or select a board to edit.")
     : lastView < 0
       ? localize("拖动环看同一间房，点墙走近，按 V 切换第一人称。", "Drag to look around the room. Select a wall, or press V for first person.")
-      : localize("按住左键转视角，WASD 或方向键移动，V 切换第三人称。", "Hold and drag to look. Use WASD or the arrow keys to move, V for third person.");
+      : localize("按住 WASD 或方向键走动，拖动鼠标转头，V 切换第三人称。", "Hold WASD or the arrow keys to walk, drag to look, V for third person.");
 }
 
 function openEditor(index, id = "main", queued) {
@@ -412,7 +412,7 @@ carriedClue.className = "carried-clue";
 carriedClue.hidden = true;
 carriedClue.setAttribute("aria-hidden", "true");
 document.body.append(carriedClue);
-import("./art-room.js?v=12").then(({ createRoom }) => createRoom({
+import("./art-room.js?v=13").then(({ createRoom }) => createRoom({
   stage, boards, english,
   openProject(id) {
     if (typeof id === "object") {
@@ -507,7 +507,7 @@ import("./art-room.js?v=12").then(({ createRoom }) => createRoom({
     showControls();
   });
   buttons.forEach((button, i) => button.addEventListener("click", () => roomView.goTo(i - 1)));
-  const switchPerson = () => roomView.goTo(lastView < 0 ? roomView.nearest() : -1);
+  const switchPerson = () => lastView < 0 ? roomView.stand() : roomView.goTo(-1);
   document.querySelector("#person-toggle").addEventListener("click", switchPerson);
   boardTarget.addEventListener("change", () => { boardChoice = boardTarget.value; });
   desk.addEventListener("click", () => {
@@ -540,8 +540,13 @@ import("./art-room.js?v=12").then(({ createRoom }) => createRoom({
     if (event.key === "Escape") roomView.goTo(-1);
     if (event.key.toLowerCase() === "v" && !editing) { switchPerson(); event.preventDefault(); return; }
     const direction = directions[event.key] || directions[event.key.toLowerCase()];
-    if (direction && roomView.move(direction)) event.preventDefault();
+    if (direction && roomView.hold(direction, true)) event.preventDefault();
   });
+  document.addEventListener("keyup", event => {
+    const direction = directions[event.key] || directions[event.key.toLowerCase()];
+    if (direction) roomView.hold(direction, false);
+  });
+  addEventListener("blur", () => roomView.release());
 }).catch(error => {
   console.warn("Art room WebGL unavailable", error);
   editMode.hidden = true;
