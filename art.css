@@ -290,3 +290,4 @@ body:has(#room-editor[open]) { overflow: hidden; }
 #look-closer:hover, #look-closer:focus-visible { background: #c9a86a; color: #1a130c; }
 #look-closer:hover span, #look-closer:focus-visible span { color: #1a130c; }
 #look-closer[hidden] { display: none; }
+#view-controls #person-toggle { border-color: #c0392b; color: #f1dcc0; margin-right: 6px; }

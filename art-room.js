@@ -502,6 +502,7 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
   }
   new ResizeObserver(resize).observe(stage);
 
+  const nearest = () => faces.reduce((best, face, i) => camera.position.dot(face.normal) > camera.position.dot(faces[best].normal) ? i : best, 0);
   function goTo(next) {
     if (next === view) return;
     view = next;
@@ -652,8 +653,8 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
   canvas.addEventListener("pointercancel", () => { down = null; onClueDrag?.(null); });
   function walk(forward, strafe) {
     if (view < 0) return false;
-    const nextX = THREE.MathUtils.clamp(eye.x + Math.sin(yaw) * forward - Math.cos(yaw) * strafe, -5.08, 5.08);
-    const nextZ = THREE.MathUtils.clamp(eye.z + Math.cos(yaw) * forward + Math.sin(yaw) * strafe, -5.08, 5.08);
+    const nextX = THREE.MathUtils.clamp(eye.x + Math.sin(yaw) * forward - Math.cos(yaw) * strafe, -4.1, 4.1);
+    const nextZ = THREE.MathUtils.clamp(eye.z + Math.cos(yaw) * forward + Math.sin(yaw) * strafe, -4.1, 4.1);
     if (Math.abs(nextX) > 1.42 || Math.abs(nextZ - .04) > .87 || (Math.abs(eye.x) <= 1.42 && Math.abs(eye.z - .04) <= .87)) eye.set(nextX, eye.y, nextZ);
     cameraDestination();
     schedule();
@@ -668,7 +669,7 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
   canvas.addEventListener("wheel", event => {
     if (view < 0) {
       if (event.deltaY < 0 && !editing) {
-        goTo(faces.reduce((best, face, i) => camera.position.dot(face.normal) > camera.position.dot(faces[best].normal) ? i : best, 0));
+        goTo(nearest());
         event.preventDefault();
       }
       return;
@@ -727,7 +728,7 @@ export async function createRoom({ stage, boards, english, openProject, onView, 
   });
   onView(view);
   return {
-    goTo, move, mount, updateBoard, publicExtras, setDesk,
+    goTo, move, mount, nearest, updateBoard, publicExtras, setDesk,
     setEditing(value) { editing = value; },
     editable: index => exhibits[index].editable(),
     position(index, id, data) {
