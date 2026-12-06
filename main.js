@@ -79,7 +79,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("keydown", e => {
   const t = e.target;
-  if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (document.querySelector("dialog[open]") || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "ArrowRight") { e.preventDefault(); go(current() + 1); }
   if (e.key === "ArrowLeft") { e.preventDefault(); go(current() - 1); }
 });
@@ -89,3 +89,26 @@ pager.addEventListener("scroll", () => { lastPage = current(); }, { passive: tru
 const start = pages.findIndex(p => "#" + p.id === location.hash);
 if (start > 0) go(start, false);
 mark();
+
+async function updateHomeVisits() {
+  const count = document.getElementById("home-visit-count");
+  if (location.origin !== "https://springfever618.github.io") return;
+  try {
+    const response = await fetch("https://abacus.jasoncameron.dev/hit/springfever618.github.io/cycles-home-visits", {
+      cache: "no-store",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return;
+    const { value } = await response.json();
+    if (Number.isSafeInteger(value) && value >= 0) {
+      const number = runtime(document.createElement("span"));
+      number.textContent = new Intl.NumberFormat(document.documentElement.lang).format(value);
+      count.replaceChildren(number);
+    }
+  } catch {
+    // The portfolio stays usable when the counter service is unavailable.
+  }
+}
+updateHomeVisits();

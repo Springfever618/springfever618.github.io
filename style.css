@@ -200,3 +200,17 @@ figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: 
   .art-link { padding: 2px 8px; margin-right: 8px; font-size: 12px; }
 }
 @media (max-width: 440px) { .art-link { display: none; } }
+
+.home-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 18px; }
+#open-television, .television-close { font: inherit; cursor: pointer; }
+#open-television { padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--surface); }
+#open-television:hover { border-color: var(--accent); }
+#home-visits { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+#home-visit-count:empty::after { content: "—"; }
+.television-stage { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #f9f9f6; color: #383832; }
+.television-stage canvas { position: absolute; inset: 0; display: block; touch-action: none; cursor: grab; }
+.television-hint { position: absolute; left: 16px; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); text-align: center; pointer-events: none; }
+.television-close { position: absolute; top: 16px; right: 16px; padding: 5px 13px; color: inherit; border: 1px solid #c9c9c3; border-radius: 6px; background: white; }
+.television-stage .off { opacity: 0; pointer-events: none; }
+.television-stage :focus-visible, #open-television:focus-visible { outline: 2px solid #536889; outline-offset: 3px; }
+.television-stage canvas:focus-visible { outline-offset: -4px; }
