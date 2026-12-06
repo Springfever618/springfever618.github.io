@@ -71,7 +71,6 @@ nav a.active { color: var(--text); font-weight: 600; }
   main > section { padding-left: max(240px, calc((100% - 960px) / 2)); }
   .pager-prev { left: auto; right: 64px; }
 }
-html.intro .side-nav { visibility: hidden; }
 .footnote { margin-top: 48px; color: var(--muted); font-size: 13px; }
 .eyebrow { color: var(--accent); font-size: 14px; letter-spacing: .08em; margin: 0; }
 h1 small { font-family: var(--sans); font-size: .4em; font-weight: 500; color: var(--muted); margin-left: .3em; }
@@ -138,6 +137,11 @@ figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: 
 .work-imgs > img[data-span="4"] { grid-column: span 4; }
 .work-imgs > img[data-span="6"] { grid-column: span 6; }
 .work-imgs.fill img { aspect-ratio: var(--ar, 1 / 1); object-fit: cover; background: none; }
+.design-projects h3 { margin-bottom: 4px; font-size: 1em; }
+.design-projects p { max-width: 46em; margin: 0 0 8px; }
+.design-projects .work-imgs { max-width: 640px; margin-top: 12px; --ar: 16 / 9; }
+.design-projects .work-imgs:empty { display: none; }
+.design-projects .work-imgs > img:only-of-type { background: none; }
 .work.stack { grid-template-columns: 1fr; }
 .work-text p { margin: 0 0 10px; }
 
@@ -171,17 +175,6 @@ figcaption { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: 
 }
 
 .sub-title { margin: 40px 0 12px; font-size: 18px; color: var(--muted); }
-
-/* 开场 3D 电视机（intro.js） */
-html.intro, html.intro body { overflow: hidden; }
-html.intro body > *:not(.intro-stage) { visibility: hidden; }
-.intro-stage { position: fixed; inset: 0; z-index: 100; background: #fff; transition: opacity .5s ease; }
-.intro-stage.off { opacity: 0; pointer-events: none; }
-.intro-stage canvas { position: absolute; inset: 0; display: block; outline: none; cursor: grab; touch-action: none; }
-.intro-hint { position: absolute; left: 16px; right: 16px; bottom: 28px; margin: 0; text-align: center; color: #8a8a86; font-size: 13px; letter-spacing: .04em; pointer-events: none; transition: opacity .3s; }
-.intro-skip { position: absolute; top: 20px; right: 20px; padding: 8px 16px; font: 13px/1 var(--sans); color: #55554f; background: #fff; border: 1px solid #deded9; border-radius: 99px; cursor: pointer; transition: opacity .3s; }
-.intro-skip:hover { background: #f4f4f2; }
-.intro-hint.off, .intro-skip.off { opacity: 0; pointer-events: none; }
 
 /* 艺术版入口（12-03）：顶栏小标签＋首页、展览页缩略卡片 */
 .art-link { flex-shrink: 0; margin-right: 12px; padding: 3px 11px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; color: var(--muted); text-decoration: none; white-space: nowrap; }

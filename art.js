@@ -200,7 +200,7 @@ async function showProject(id, title) {
       body.append(meta);
     }
     for (const node of text.childNodes) {
-      if (node === label || (node.nodeType === Node.ELEMENT_NODE && node.matches("h3, img, figure, .pub-imgs, .video"))) continue;
+      if (node === label || (node.nodeType === Node.ELEMENT_NODE && node.matches("h3, img, figure, .pub-imgs, .work-imgs, .video"))) continue;
       body.append(document.importNode(node, true));
     }
     const photos = document.createElement("div");
@@ -370,7 +370,7 @@ function openEditor(index, id = "main", queued) {
     sessionStorage.setItem("evidence-wall-seed", JSON.stringify({ key: board.key, seed, id, x: position.x, y: position.y, queued }));
     active = { index, id };
     editorTitle.textContent = board.title + (id === "main" ? "" : localize(" · 新线索板", " · Added board"));
-    frame.src = "diy/?embed=1&v=6&wall=" + board.key + "&board=" + id + (english ? "&lang=en" : "");
+    frame.src = "diy/?embed=1&v=7&wall=" + board.key + "&board=" + id + (english ? "&lang=en" : "");
     editor.classList.toggle("pinning-clue", Boolean(queued));
     editor.showModal();
     if (queued) {

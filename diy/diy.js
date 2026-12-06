@@ -5,7 +5,7 @@ const t = (zh, english) => en ? english : zh;
 const element = id => document.getElementById(id);
 const labels = {
   back: ["← 艺术线索室", "← The Evidence Room"], source: ["GitHub 源码", "GitHub source"],
-  heading: ["个人 DIY 线索板", "DIY Evidence Board"], credit: ["陈悦发起 · 给自己的线索做一面墙。", "Created by Yue Chen · Make a wall for your own clues."],
+  heading: ["个人 DIY 线索板", "DIY Evidence Board"], credit: ["cycles发起 · 给自己的线索做一面墙。", "Created by cycles · Make a wall for your own clues."],
   "title-label": ["板名", "Board title"], "place-photos": ["上传照片", "Upload photos"],
   "place-background": ["上传底板", "Upload backdrop"], "add-note": ["＋ 加便签", "+ Add note"],
   connect: ["用红线连接", "Connect with thread"], "selection-label": ["选中材料", "Selected piece"], "caption-label": ["文字", "Text"],
@@ -24,7 +24,7 @@ const labels = {
   hint: ["拖动照片或便签来拼贴。连接模式下，从一颗图钉拉到另一颗，或依次点两颗图钉。点红线可撤下。", "Drag photos or notes to arrange them. In thread mode, drag from one pin to another or select two pins. Select a thread to remove it."],
 };
 document.documentElement.lang = t("zh-CN", "en");
-document.title = t("个人 DIY 线索板 · 陈悦", "DIY Evidence Board · Yue Chen");
+document.title = t("个人 DIY 线索板 · cycles", "DIY Evidence Board · cycles");
 for (const [id, pair] of Object.entries(labels)) element(id).textContent = t(...pair);
 element("lang").textContent = t("EN", "中文");
 element("lang").lang = t("en", "zh-CN");

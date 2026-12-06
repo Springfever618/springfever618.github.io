@@ -77,7 +77,7 @@
       return `<div class="stampbox"></div><div class="postmark">${it.mark}</div><div class="to">${it.to}</div>`;
     },
     clip(it) {
-      return `<div class="jname">${esc(it.jname)}</div><h4>${esc(it.h4)}</h4><div class="authors">${esc(it.authors)}</div><div class="cols">${"<i></i>".repeat(18)}</div>`;
+      return `<div class="jname">${esc(it.jname)}</div><h4>${esc(it.h4)}</h4>${it.authors ? `<div class="authors">${esc(it.authors)}</div>` : ""}<div class="cols">${"<i></i>".repeat(18)}</div>`;
     },
     card(it) { return `<div class="t">${esc(it.t)}</div><div class="h">${it.hand}</div>`; },
     blue(it) {
@@ -122,7 +122,7 @@
   const geo = {};
   document.querySelector(".hud h1").innerHTML = `${esc(wall.title[0])}<small>${esc(wall.title[1])}</small>`;
   document.querySelector(".hud p").textContent = wall.hint[en ? 1 : 0];
-  document.title = (en ? wall.title[1] : wall.title[0]) + " · Chen Yue / Evidence Wall";
+  document.title = (en ? wall.title[1] : wall.title[0]) + " · cycles / Evidence Wall";
   const order = ["montage", "material", "research", "design"];
   const names = { montage: ["蒙太奇墙", "Montage"], material: ["影像与材料墙", "Image / Matter"], research: ["研究与论文墙", "Research"], design: ["产品与华为墙", "Design"] };
   const at = order.indexOf(key);
