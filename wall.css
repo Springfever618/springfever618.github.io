@@ -193,7 +193,7 @@ button { font: inherit; color: inherit; }
 .walknav { display: flex; gap: 10px; margin-top: 12px; }
 .walknav a { padding: 6px 12px; border: 1px solid #6d5c40; color: #e3d3ae; text-decoration: none; font-size: 13px; background: rgba(20, 15, 10, .6); }
 .walknav a:hover, .walknav a:focus-visible { background: #c9a86a; color: #1a130c; }
-.topnav { position: fixed; top: 18px; left: 28px; right: 28px; display: flex; justify-content: space-between; z-index: 20; font-size: 14px; }
+.topnav { position: fixed; top: 18px; left: 28px; right: 28px; display: flex; justify-content: space-between; gap: 8px; z-index: 20; font-size: 14px; }
 .topnav a { color: #d8cfbd; text-decoration: none; }
 .topnav a:hover { color: #fff; }
 

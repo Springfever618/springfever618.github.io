@@ -5,6 +5,7 @@ const t = (zh, english) => en ? english : zh;
 const element = id => document.getElementById(id);
 const labels = {
   back: ["← 艺术线索室", "← The Evidence Room"], source: ["GitHub 源码", "GitHub source"],
+  rights: ["素材版权", "Artwork rights"],
   heading: ["个人 DIY 线索板", "DIY Evidence Board"], credit: ["cycles发起 · 给自己的线索做一面墙。", "Created by cycles · Make a wall for your own clues."],
   "title-label": ["板名", "Board title"], "place-photos": ["上传照片", "Upload photos"],
   "place-background": ["上传底板", "Upload backdrop"], "add-note": ["＋ 加便签", "+ Add note"],
@@ -29,7 +30,10 @@ for (const [id, pair] of Object.entries(labels)) element(id).textContent = t(...
 element("lang").textContent = t("EN", "中文");
 element("lang").lang = t("en", "zh-CN");
 element("lang").href = t("?lang=en", "./");
-if (en) element("back").href = "../art.html?lang=en#room";
+if (en) {
+  element("back").href = "../art.html?lang=en#room";
+  element("rights").href += "#en";
+}
 element("framework").href = element("source").href + "#readme";
 
 const board = element("board");
@@ -609,13 +613,17 @@ function publicImage(image, limit) {
   canvas.height = Math.max(1, Math.round(image.naturalHeight * factor));
   const ctx = canvas.getContext("2d");
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  ctx.font = "bold 10px sans-serif";
-  const label = "YUE CHEN · PREVIEW";
-  const labelWidth = ctx.measureText(label).width;
-  ctx.fillStyle = "#201a16aa";
-  ctx.fillRect(Math.max(0, canvas.width - labelWidth - 10), Math.max(0, canvas.height - 20), labelWidth + 10, 17);
+  const label = canvas.width >= 320 ? "cycles · springfever618.github.io" : "cycles";
+  const textSize = Math.min(16, Math.max(10, Math.round(canvas.width * .025)));
+  const padding = Math.max(4, Math.round(textSize * .45));
+  ctx.font = `bold ${textSize}px sans-serif`;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "bottom";
+  const labelWidth = Math.ceil(ctx.measureText(label).width);
+  ctx.fillStyle = "#201a16cc";
+  ctx.fillRect(canvas.width - labelWidth - padding * 2, canvas.height - textSize - padding * 2, labelWidth + padding * 2, textSize + padding * 2);
   ctx.fillStyle = "#fff4dc";
-  ctx.fillText(label, Math.max(0, canvas.width - labelWidth - 6), Math.max(10, canvas.height - 8));
+  ctx.fillText(label, canvas.width - padding, canvas.height - padding, Math.max(1, canvas.width - padding * 2));
   return canvas.toDataURL("image/jpeg", .65);
 }
 

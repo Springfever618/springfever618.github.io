@@ -135,7 +135,7 @@
     if (e.key === "ArrowLeft" || e.key === "a") location.href = hrefFor(prev);
     if (e.key === "ArrowRight" || e.key === "d") location.href = hrefFor(next);
   });
-  document.querySelector(".topnav").innerHTML = `<a href="art.html${en ? "?lang=en" : ""}#room">${en ? "← Evidence Room" : "← 回到线索室"}</a><a href="${en ? "en.html" : "index.html"}">${en ? "Portfolio" : "常规版"}</a>`;
+  document.querySelector(".topnav").innerHTML = `<a href="art.html${en ? "?lang=en" : ""}#room">${en ? "← Evidence Room" : "← 回到线索室"}</a><a href="${en ? "en.html" : "index.html"}">${en ? "Portfolio" : "常规版"}</a><a href="copyright.html${en ? "#en" : ""}">${en ? "Copyright" : "版权"}</a>`;
 
   for (const it of wall.items) {
     if (it.kind === "polaroid") it.h = 14 + Math.round((it.w - 28) * it.ratio) + 64;

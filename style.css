@@ -71,7 +71,15 @@ nav a.active { color: var(--text); font-weight: 600; }
   main > section { padding-left: max(240px, calc((100% - 960px) / 2)); }
   .pager-prev { left: auto; right: 64px; }
 }
-.footnote { margin-top: 48px; color: var(--muted); font-size: 13px; }
+.site-rights {
+  flex: none;
+  padding: 5px max(16px, calc((100vw - 960px) / 2));
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.site-rights a { color: inherit; }
 .eyebrow { color: var(--accent); font-size: 14px; letter-spacing: .08em; margin: 0; }
 h1 small { font-family: var(--sans); font-size: .4em; font-weight: 500; color: var(--muted); margin-left: .3em; }
 h1 { font-family: var(--serif); font-size: clamp(30px, 4.5vw, 42px); margin: 8px 0 20px; line-height: 1.15; }

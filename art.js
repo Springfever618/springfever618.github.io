@@ -8,6 +8,7 @@ const labels = {
   "wall-hint": localize("点墙走近，点照片打开作品。", "Select a wall to approach it, then select a photograph."),
   standard: localize("← 返回常规版", "← Portfolio"),
   "diy-entry": localize("DIY 线索板", "DIY Board"),
+  rights: localize("版权", "Copyright"),
   replay: localize("重看开场", "Replay intro"),
   overview: localize("第三人称", "Third person"),
   "montage-wall": localize("蒙太奇墙", "Montage wall"),
@@ -46,7 +47,10 @@ function sign(id, primary, secondary) {
 }
 for (const [id, [primary, secondary]] of Object.entries(signage)) sign(id, primary, secondary);
 document.querySelector("#standard").href = site + "#exhibition";
-if (english) document.querySelector("#diy-entry").href = "diy/?lang=en";
+if (english) {
+  document.querySelector("#diy-entry").href = "diy/?lang=en";
+  document.querySelector("#rights").href += "#en";
+}
 const language = document.querySelector("#language");
 language.textContent = localize("EN", "中文");
 language.lang = localize("en", "zh-CN");
@@ -370,7 +374,7 @@ function openEditor(index, id = "main", queued) {
     sessionStorage.setItem("evidence-wall-seed", JSON.stringify({ key: board.key, seed, id, x: position.x, y: position.y, queued }));
     active = { index, id };
     editorTitle.textContent = board.title + (id === "main" ? "" : localize(" · 新线索板", " · Added board"));
-    frame.src = "diy/?embed=1&v=7&wall=" + board.key + "&board=" + id + (english ? "&lang=en" : "");
+    frame.src = "diy/?embed=1&v=8&wall=" + board.key + "&board=" + id + (english ? "&lang=en" : "");
     editor.classList.toggle("pinning-clue", Boolean(queued));
     editor.showModal();
     if (queued) {
