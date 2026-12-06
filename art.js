@@ -55,6 +55,8 @@ document.querySelector("#close").setAttribute("aria-label", localize("关闭作�
 
 const intro = document.querySelector(".threshold");
 const enter = document.querySelector("#enter");
+const projectIndex = document.querySelector("#project-index");
+const indexLabel = document.querySelector("#index-label");
 const soundButton = document.querySelector("#sound");
 soundButton.setAttribute("aria-label", localize("音效", "Sound effects"));
 function renderSound() {
@@ -70,16 +72,28 @@ function openIntro() {
   if (!intro.open) intro.showModal();
   enter.focus();
 }
-function leaveIntro() {
+function leaveIntro(focusTarget) {
   if (intro.classList.contains("leaving")) return;
-  const done = () => { intro.close(); intro.classList.remove("leaving"); document.querySelector("#wall-title").focus(); };
+  const done = () => {
+    intro.close();
+    intro.classList.remove("leaving");
+    focusTarget.focus();
+  };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
   intro.classList.add("leaving");
-  setTimeout(() => { if (intro.classList.contains("leaving")) done(); }, 1400);
+  setTimeout(() => { if (intro.classList.contains("leaving")) done(); }, 420);
   playBoardSound("paper");
 }
-enter.addEventListener("click", leaveIntro);
-intro.addEventListener("cancel", event => { event.preventDefault(); leaveIntro(); });
+const enterRoom = () => leaveIntro(document.querySelector("#wall-title"));
+enter.addEventListener("click", enterRoom);
+document.querySelector("#browse-projects").addEventListener("click", () => {
+  projectIndex.open = true;
+  leaveIntro(indexLabel);
+});
+intro.addEventListener("cancel", event => {
+  event.preventDefault();
+  enterRoom();
+});
 document.querySelector("#replay").addEventListener("click", openIntro);
 if (location.hash !== "#room") openIntro();
 
@@ -259,6 +273,8 @@ for (const board of boards) {
     if (image) {
       const photo = document.createElement("img");
       photo.src = "assets/room-preview/" + image + ".jpg";
+      photo.loading = "lazy";
+      photo.decoding = "async";
       photo.draggable = false;
       photo.alt = "";
       const pin = document.createElement("i");
@@ -536,7 +552,7 @@ import("./art-room.js?v=13").then(({ createRoom }) => createRoom({
     button.addEventListener("click", () => roomView.move(button.dataset.move));
   }
   document.addEventListener("keydown", event => {
-    if (event.defaultPrevented || dialog.open || intro.open || editor.open || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
+    if (event.defaultPrevented || dialog.open || intro.open || editor.open || projectIndex.contains(event.target) || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
     if (event.key === "Escape") roomView.goTo(-1);
     if (event.key.toLowerCase() === "v" && !editing) { switchPerson(); event.preventDefault(); return; }
     const direction = directions[event.key] || directions[event.key.toLowerCase()];
@@ -552,5 +568,5 @@ import("./art-room.js?v=13").then(({ createRoom }) => createRoom({
   editMode.hidden = true;
   document.querySelector("#diy-entry").hidden = false;
   hint.textContent = localize("点开照片查看作品。", "Select a photograph to view the work.");
-  document.querySelector("#project-index").open = true;
+  projectIndex.open = true;
 });

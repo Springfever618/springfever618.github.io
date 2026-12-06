@@ -3,9 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>线索室 · Chen Yue / The Evidence Room</title>
-<link rel="stylesheet" href="art.css?v=12">
-<script src="art.js?v=13" type="module"></script>
+<title>探案第一现场 · 陈悦 / The Evidence Room</title>
+<meta name="description" content="走进陈悦的三维线索室，沿着四面展墙与红线，探索影像、艺术装置、设计研究和产品作品。">
+<link rel="canonical" href="https://springfever618.github.io/art.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://springfever618.github.io/art.html">
+<meta property="og:title" content="探案第一现场 · 陈悦 / The Evidence Room">
+<meta property="og:description" content="四面展墙，一间线索室。沿着红线探索陈悦的艺术、研究和设计作品。">
+<meta property="og:image" content="https://springfever618.github.io/assets/walls/research.jpg">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="1000">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="art.css?v=13">
+<script src="art.js?v=14" type="module"></script>
 </head>
 <body>
 <dialog class="threshold" lang="zh-CN" aria-labelledby="intro-title">
@@ -14,7 +24,10 @@
     <h1 id="intro-title">探案第一现场 <span lang="en">The Evidence Room</span></h1>
     <p>在探寻艺术与科技如何交织的这些年里，我一直想当一次侦探。我想顺着一件作品、一段影像、一台机器留下的线索，抽丝剥茧，看看它们究竟怎样连在一起。现在，我想带你走进我的探案第一现场。</p>
     <p lang="en">In exploring how art and technology intertwine, I’ve often wanted to play detective. I want to follow the traces left by an artwork, a moving image, or a machine and see how they connect, one clue at a time. Come with me to the scene where the investigation begins.</p>
-    <button type="button" id="enter" autofocus>进入现场 <span lang="en">Enter the room</span><span aria-hidden="true"> →</span></button>
+    <div class="intro-actions">
+      <button type="button" id="enter" autofocus>进入现场 <span lang="en">Enter the room</span><span aria-hidden="true"> →</span></button>
+      <button type="button" id="browse-projects">直接看作品 <span lang="en">Browse projects</span></button>
+    </div>
   </div>
 </dialog>
 
@@ -56,7 +69,7 @@
     </div>
     <details id="project-index">
       <summary id="index-label">作品目录</summary>
-      <div class="walls" id="walls"></div>
+      <div class="walls" id="walls" role="region" aria-labelledby="index-label" tabindex="0"></div>
     </details>
     </div>
   </main>
